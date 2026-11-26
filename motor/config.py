@@ -73,3 +73,7 @@ SUBA_CONTINUIDAD_HORAS = 4.0
 
 # Evaluación anual — para entrar al ranking de mejor/peor hay que tener, en promedio, al menos estos km por mes cargado
 EVAL_MIN_KM_MES = 3000
+
+# Ralentí (Resumen de My Scania, mes calendario): por debajo de estos litros de motor en el mes la unidad
+# no entra en los rankings de porcentaje de ralentí (con poco consumo el porcentaje no dice nada).
+RALENTI_MIN_MOTOR_L = 500

@@ -69,6 +69,7 @@ CSS_GAS = r"""
 #bus-res p{margin:8px 10px;color:var(--tx2);font-size:14px}
 #bus-res mark{background:#FFE9A8;color:inherit;border-radius:2px}
 tr.hit td,summary.hit{animation:hit 2.6s ease-out}
+.hist .vtm{margin:10px 0 6px}.hist .vtm .bt{font-size:13.5px}
 @keyframes hit{0%,60%{background-color:#FFE9A8}100%{background-color:transparent}}
 td.un{cursor:pointer;text-decoration:underline dotted #8A8F84;text-underline-offset:3px}
 td.un:hover{background:var(--lima0)!important}
@@ -834,12 +835,23 @@ function abrirFicha(u){var M={},claves={},G={},ord=[],otros=[],faltan=[],k,act=C
  if(faltan.length)h+='<p class="nota">Para ver acá también lo de «'+esc(faltan.join("» y «"))+'» sobre esta unidad, entrá una vez a ese reporte con su contraseña y volvé: queda disponible hasta que cierres o recargues la página.</p>';
  $("ficha-t").textContent="Unidad "+u+(M[u]?" · "+M[u]:"");$("ficha-c").innerHTML=(ACN?'<div id="ficha-acn"></div>':"")+h;
  Array.prototype.forEach.call($("ficha-c").querySelectorAll(".acn-col"),function(x){x.remove();});if(ACN){ACN_F=claves;acnFicha();acnRefrescar();}var f=$("ficha");f.hidden=false;f.querySelector(".fi").scrollTop=0;document.body.style.overflow="hidden";enfocar($("ficha-x"));}
+// Dentro de un mes de Combustible, tocar una patente lleva a su bloque en «Historial de cargas» de ese mes.
+// Fuera de un mes (evaluación anual, mantenimiento, acciones) o si la unidad no tiene bloque, se abre la ficha.
+function irHist(td,u){var ap=td.closest(".apartado");if(!ap||!/^m\d{6}$/.test(ap.id))return false;
+ var sec=document.getElementById(ap.id+"-historial");if(!sec)return false;
+ var d=sec.querySelector('details[data-u="'+u+'"]');
+ if(!d){var M={};mapaUnidades(ap,M);if(M[u])d=sec.querySelector('details[data-u="'+M[u]+'"]');}
+ if(!d||td.closest("details")===d)return false;
+ d.open=true;var sm=d.querySelector("summary");
+ setTimeout(function(){var z=sm||d,y=z.getBoundingClientRect().top+window.pageYOffset-Math.max(90,window.innerHeight*0.22);try{window.scrollTo({top:y,behavior:"auto"});}catch(err){window.scrollTo(0,y);}if(sm){sm.classList.remove("hit");void sm.offsetWidth;sm.classList.add("hit");setTimeout(function(){sm.classList.remove("hit");},2700);}sombras();},40);
+ return true;}
 function cerrarFicha(){ACN_F=null;var f=$("ficha");if(f.hidden)return;f.hidden=true;$("ficha-c").innerHTML="";document.body.style.overflow="";}
 $("ficha").addEventListener("click",function(ev){if(ev.target===ev.currentTarget||ev.target.id==="ficha-x")cerrarFicha();});
 document.addEventListener("click",function(ev){var c=ev.target.closest&&ev.target.closest.bind(ev.target);if(!c)return;
  var hb=c("[data-hall]");if(hb){var x=HALL[Number(hb.getAttribute("data-hall"))];if(x)irA(x);return;}
  var th=c("th.ord");if(th&&!c("#ficha")){ordenar(th);return;}
- var td=c("td.un");if(td&&!c("#ficha")&&!(window.getSelection&&String(window.getSelection()))){var u=unidadDe(limpio(td));if(u)abrirFicha(u);return;}
+ var fb=c("[data-ficha]");if(fb&&!c("#ficha")){abrirFicha(fb.getAttribute("data-ficha"));return;}
+ var td=c("td.un");if(td&&!c("#ficha")&&!(window.getSelection&&String(window.getSelection()))){var u=unidadDe(limpio(td));if(u&&!irHist(td,u))abrirFicha(u);return;}
  var ob=c("[data-orig]");if(ob){ev.stopPropagation();menuImp(false);original(ob.getAttribute("data-orig"));return;}
  if(!$("bus-res").hidden&&!c("#bus-barra"))$("bus-res").hidden=true;});
 // ── Acciones por unidad ──

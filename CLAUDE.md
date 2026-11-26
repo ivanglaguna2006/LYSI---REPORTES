@@ -87,6 +87,12 @@ En «Consumo por unidad vs ideal» de cada mes hay una columna Acciones y en la 
 - Cada escritura relee el archivo antes de guardar: si no abre no lo pisa, y si dos personas guardan a la vez reintenta sobre lo nuevo. La versión anterior queda en el historial del repositorio privado.
 - Dar de baja a alguien de Combustible también implica **cambiar este token**, porque pudo quedárselo. Si el token vence, la app avisa y se carga uno nuevo en Administración.
 
+## Informe de combustible: criterios de pantalla
+
+- **Ralentí** (`R["ralenti_u"]`, `R["ralenti"]`): todo el Resumen de My Scania del mes calendario, también unidades sin cargas de tarjeta. L/h = litros / horas de ralentí (no la columna L/h del Resumen). Ya está dentro del consumo del motor: no se suma. Telemetría parcial (criterio Regla 20) fuera de los totales y del ranking; menos de `RALENTI_MIN_MOTOR_L` (500 L) de motor fuera del ranking; AE162MR / AE162MN sin puesto, con una fila del par. Toma de fuerza no se muestra. Referencia: octubre 2026 = 5 685 L, 3,5 %, 2 566 h, 2,22 L/h; septiembre 6 087 L (sin AG812TK, parcial).
+- **Choferes**: una fila por chofer y unidad. Cada tramo queda a nombre del chofer de la carga que lo cierra; coef = litros de sus tramos × 100 / km de sus tramos. Un tramo sin km suma sus litros al siguiente medido. Sin mínimo de km para rankear (decisión de Ivo). La Evaluación anual por chofer usa los mismos km y litros de tramos.
+- **Historial de cargas**: todas las unidades (críticas arriba). Tocar una patente dentro de un mes lleva a su bloque (`irHist` en `motor/app.py`); el botón «Ver todos los meses» abre la ficha. Fuera de un mes se abre la ficha como siempre.
+
 ## Seguridad
 
 - GitHub Pages sirve solo texto cifrado: `datos.json` y `originales.json` van con AES-256-CTR + HMAC-SHA256 (`motor/portal.py`). Cada caja guarda sus iteraciones en `n`; `n = 0` significa que la caja está cifrada con una **clave maestra** (64 bytes al azar), no con una contraseña.

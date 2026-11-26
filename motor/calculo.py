@@ -14,6 +14,10 @@ from . import fuentes as F
 H = pd.Timedelta(hours=1)
 
 
+def nulo_(v):
+    return v is None or (isinstance(v, float) and pd.isna(v))
+
+
 # ───────────────────────── utilidades ─────────────────────────
 def familia(marca, modelo):
     """Familia de modelo para ideal y capacidad: '360', '410', '420', 'MB' o None."""
@@ -76,6 +80,24 @@ def evento_cercano(eventos, t, horas, usados=None):
         return None
     i = d.idxmin()
     return eventos.loc[i] if d.loc[i] <= horas * H else None
+
+
+def horas_hm(v):
+    """'1 234:05' o '12:34' (h:m de My Scania) -> horas decimales. None si no hay dato."""
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return None
+    t = str(v).strip()
+    if ":" not in t:
+        try:
+            return float(t.replace(",", "."))
+        except ValueError:
+            return None
+    h, m = t.rsplit(":", 1)
+    h = "".join(ch for ch in h if ch.isdigit())
+    m = "".join(ch for ch in m if ch.isdigit())
+    if not h and not m:
+        return None
+    return float(h or 0) + float(m or 0) / 60
 
 
 def km_filarus(fil_u, t_desde, t_hasta):
@@ -519,43 +541,125 @@ def calcular(mes, ant, anio, nmes):
                        "ralenti_pct": r.ralenti_pct, "ralenti_l": r.ralenti_l, "ralenti_hm": r.ralenti_hm})
     R["consumo_real"] = pd.DataFrame(cr).sort_values("compra_menos_real", ascending=False) if cr else pd.DataFrame()
 
-    # ── Choferes: atribución completa y ranking (Regla 10) ──
+    # ── Ralentí: todo el Resumen de My Scania del mes calendario (también unidades sin cargas de tarjeta) ──
+    # Ya está dentro del consumo del motor: nunca se suma. Telemetría parcial (mismo criterio que Regla 20): fuera de los totales.
+    ral = []
+    if resumen is not None:
+        fil_mes_u = fil_mes.groupby("unidad").km.sum().to_dict()
+        gas_u = gas.groupby("unidad").litros.sum().to_dict()
+        for _, r in resumen.iterrows():
+            u = r.unidad
+            if u in C.EXCLUIDAS or pd.isna(r.motor_l) or pd.isna(r.ralenti_l):
+                continue
+            kf, fuera, nota = fil_mes_u.get(u), False, ""
+            if u not in pares and kf and not pd.isna(r.km) and abs(kf - r.km) / max(kf, r.km) * 100 > C.SANIDAD_PCT and r.km < kf:
+                fuera = True
+                nota = f"Telemetría parcial ({r.km:,.0f} km vs {kf:,.0f} de Filarus): fuera de los totales y del ranking.".replace(",", " ")
+            elif u not in gas_u:
+                nota = "Sin cargas de tarjeta en el mes."
+            mo, rl, rh = float(r.motor_l), float(r.ralenti_l), horas_hm(r.ralenti_hm)
+            ral.append({"unidad": u, "modelo": ficha.get(u, {}).get("modelo") or "", "motor": mo, "motor_h": horas_hm(r.motor_hm),
+                        "ralenti_h": rh, "ralenti_pct": r.ralenti_pct, "ralenti_l": rl,
+                        "ralenti_pct_consumo": rl * 100 / mo if mo > 0 else None,
+                        "ralenti_lh": rl / rh if rh else None, "par": pares.get(u), "fuera": fuera, "nota": nota})
+    RL = pd.DataFrame(ral)
+    R["ralenti"] = None
+    if len(RL):
+        RL["ralenti_rankea"] = (~RL.fuera) & (RL.motor >= C.RALENTI_MIN_MOTOR_L) & RL.par.isna()
+        R["ralenti_u"] = RL.sort_values("ralenti_pct_consumo", ascending=False).reset_index(drop=True)
+        ok = RL[~RL.fuera]
+        rl_t, rh_t, mo_t = float(ok.ralenti_l.sum()), float(ok.ralenti_h.sum()), float(ok.motor.sum())
+        mh_t = float(pd.to_numeric(ok.motor_h, errors="coerce").sum())
+        R["ralenti"] = {"litros": rl_t, "horas": rh_t, "motor_l": mo_t, "motor_h": mh_t, "unidades": int(len(ok)),
+                        "pct_consumo": rl_t * 100 / mo_t if mo_t else None,
+                        "pct_tiempo": rh_t * 100 / mh_t if mh_t else None,
+                        "lh": rl_t / rh_t if rh_t else None, "fuera": sorted(RL[RL.fuera].unidad.tolist())}
+    else:
+        R["ralenti_u"] = RL
+
+    # ── Choferes: atribución por tramos y ranking (Regla 10) ──
+    # Cada tramo (de carga a carga) queda a nombre del chofer de la carga que lo cierra: sus litros reponen lo que se
+    # quemó en ese tramo. Coef del chofer en una unidad = litros de sus tramos × 100 / km de sus tramos.
+    # Un tramo sin km (carga sin evento de malla, odómetro que retrocede) suma sus litros al tramo medido siguiente,
+    # que es donde quedaron sus km. Límite: un relevo a mitad de tramo queda a nombre de uno solo.
+    T = R["tramos"]
     multi, atrib = [], []
     Uidx = U.set_index("unidad")
     for u, g in gas.groupby("unidad"):
         tot = g.litros.sum()
         ru = Uidx.loc[u]
-        km_u = ru.km if (ru.km_confiable and ru.km) else None
+        medible = ru.estado != "A INVESTIGAR" and bool(ru.km_confiable) and not nulo_(ru.km) and ru.km > 0
         por = g.groupby("chofer").litros.sum().sort_values(ascending=False)
-        for ch, l in por.items():
-            part = l / tot
-            atrib.append({"chofer": ch, "unidad": u, "litros": l, "part": part,
-                          "km": km_u * part if km_u else None, "ideal": ru.ideal,
-                          "estado": ru.estado, "medible": ru.estado != "A INVESTIGAR" and km_u is not None})
+        tr_ch, nota_u = {}, ""
+        tu = T[T.unidad == u] if len(T) else T
+        if medible and len(tu):
+            pend, ult = 0.0, None
+            for _, x in tu.iterrows():
+                if nulo_(x.km):
+                    pend += float(x.litros)
+                    continue
+                d = tr_ch.setdefault(x.chofer, {"km": 0.0, "lt": 0.0, "n": 0})
+                d["km"] += float(x.km); d["lt"] += float(x.litros) + pend; d["n"] += 1
+                pend, ult = 0.0, x.chofer
+            if pend and ult is not None:
+                tr_ch[ult]["lt"] += pend
+            suma = sum(d["km"] for d in tr_ch.values())
+            if suma > 0 and abs(suma - ru.km) >= 0.5:
+                # los tramos no cierran con la ventana: se reparten los km de la ventana en la misma proporción
+                for d in tr_ch.values():
+                    d["km"] *= ru.km / suma
+                nota_u = f"Los tramos suman {suma:,.0f} km contra {ru.km:,.0f} de la ventana: km ajustados en proporción.".replace(",", " ")
+            if not tr_ch:
+                medible = False
+        for ch in sorted(set(por.index) | set(tr_ch)):
+            l = float(por.get(ch, 0.0))
+            d = tr_ch.get(ch)
+            atrib.append({"chofer": ch, "unidad": u, "litros": l, "part": l / tot if tot else 0.0,
+                          "km": d["km"] if (medible and d) else None, "litros_tramos": d["lt"] if (medible and d) else None,
+                          "tramos": d["n"] if d else 0, "ideal": ru.ideal, "estado": ru.estado,
+                          "medible": bool(medible and d and d["km"] > 0), "nota": nota_u})
         if len(por) > 1:
             for ch, l in por.items():
+                d = tr_ch.get(ch)
                 multi.append({"unidad": u, "chofer": ch, "litros": l, "total_unidad": tot, "part": l / tot * 100,
-                              "km": km_u * l / tot if km_u else None, "estado": ru.estado,
+                              "km": d["km"] if (medible and d) else None, "tramos": d["n"] if d else 0, "estado": ru.estado,
                               "compartida": por.iloc[0] / tot <= 0.5, "n_choferes": len(por)})
     A = pd.DataFrame(atrib)
+    # totales por chofer, en todas sus unidades medibles
+    tot_ch = {}
+    for ch, g in A[A.medible].groupby("chofer"):
+        km, l = g.km.sum(), g.litros_tramos.sum()
+        idl = float((g.ideal * g.km).sum() / km) if km else None
+        tot_ch[ch] = {"km": km, "coef": l * 100 / km if km else None, "ideal": idl,
+                      "dif": (l * 100 / km - idl) if km else None, "n": int(len(g))}
     chof = []
-    for ch, g in A.groupby("chofer"):
-        med = g[g.medible]
-        fila = {"chofer": ch, "unidades": ", ".join(sorted(g.unidad.unique())), "n_unidades": int(g.unidad.nunique()),
-                "litros_total": float(g.litros.sum()), "km": None, "litros": None, "coef": None,
-                "ideal": None, "dif": None, "aviso": ""}
-        inv = sorted(g[~g.medible].unidad.unique())
-        if len(med):
-            km, l = med.km.sum(), med.litros.sum()
-            fila.update({"km": km, "litros": l, "coef": l * 100 / km if km else None,
-                         "ideal": float((med.ideal * med.km).sum() / km) if km else None})
-            fila["dif"] = fila["coef"] - fila["ideal"] if fila["coef"] is not None else None
-            if inv:
-                fila["aviso"] = "Cargó también en unidad(es) a investigar: " + ", ".join(inv)
+    for _, a in A.iterrows():
+        otras = sorted(set(A[(A.chofer == a.chofer) & (A.unidad != a.unidad)].unidad))
+        fila = {"chofer": a.chofer, "unidad": a.unidad, "unidades": a.unidad, "tramos": int(a.tramos),
+                "litros_total": float(a.litros), "km": None, "litros": None, "coef": None, "ideal": a.ideal, "dif": None,
+                "aviso": "", "estado": a.estado}
+        av = []
+        if a.medible:
+            fila.update({"km": float(a.km), "litros": float(a.litros_tramos), "coef": float(a.litros_tramos) * 100 / float(a.km)})
+            fila["dif"] = fila["coef"] - a.ideal if a.ideal else None
+        elif a.estado == "A INVESTIGAR":
+            av.append("Unidad a investigar: fuera del ranking.")
+        elif a.tramos == 0 and a.litros > 0:
+            av.append("No cerró ningún tramo de la ventana: sus litros quedaron en el tramo de otro chofer.")
         else:
-            fila["aviso"] = "Solo cargó en unidad(es) a investigar: " + ", ".join(inv)
+            av.append("Sin km medibles en sus tramos.")
+        if a.nota:
+            av.append(a.nota)
+        if otras:
+            t = tot_ch.get(a.chofer)
+            dec = lambda v, sg="": format(v, sg + ".2f").replace(".", ",").replace("-", "−")
+            av.append("También en " + ", ".join(otras) + "." + (
+                f" En sus {t['n']} unidades medibles: coef {dec(t['coef'])}, dif {dec(t['dif'], '+')}."
+                if t and t["n"] > 1 and t["dif"] is not None else ""))
+        fila["aviso"] = " ".join(av)
         chof.append(fila)
-    R["choferes"] = pd.DataFrame(chof).sort_values("dif", ascending=False, na_position="last").reset_index(drop=True)
+    R["choferes"] = pd.DataFrame(chof).sort_values(["dif", "km"], ascending=[False, False], na_position="last").reset_index(drop=True)
+    R["choferes_total"] = tot_ch
     R["multichofer"] = pd.DataFrame(multi)
     R["atribucion"] = A
 
@@ -600,6 +704,9 @@ def calcular(mes, ant, anio, nmes):
         "sobre_ideal_crit_atencion": sobre_ideal(["CRITICO", "ATENCION"]),
         "gasoil_no_medible": gas_op - gas_med,
         "hay_malla_anterior": hay_malla_ant,
+        "ralenti_l": R["ralenti"]["litros"] if R.get("ralenti") else None,
+        "ralenti_h": R["ralenti"]["horas"] if R.get("ralenti") else None,
+        "ralenti_pct_consumo": R["ralenti"]["pct_consumo"] if R.get("ralenti") else None,
     }
     k = R["kpis"]
     k["costo_criticas"] = k["sobre_ideal_criticas"] * precio if precio else None

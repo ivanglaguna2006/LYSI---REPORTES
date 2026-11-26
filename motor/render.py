@@ -100,6 +100,70 @@ def franja_estados(k):
     return f'<div class="franja" role="img" aria-label="Estado de las {tot} unidades operativas">{"".join(partes)}</div><div class="ley">{"".join(ley)}</div>'
 
 
+def bloque_historial(r, T, cargas, pid, critica):
+    """Un <details> por unidad. Con tramos: de carga a carga con km. Sin t0 o sin km: solo la lista de cargas."""
+    t = T[T.unidad == r.unidad] if len(T) else T
+    uid = e(r.unidad)
+    ver = f'<p class="vtm"><button type="button" class="bt" data-ficha="{uid}">Ver todos los meses</button></p>'
+    if len(t):
+        filas = []
+        for _, x in t.iterrows():
+            filas.append([f(x.desde), f(x.hasta) + (' <span class="tag">2en1</span>' if x.dos_en_uno else ""), n(x.litros, 2),
+                          n(x.km) if not nulo(x.km) else "—", e(x.fuente), n(x.coef, 2) if not nulo(x.coef) else "—",
+                          e(x.chofer), e(x.localidad) + (f' <span class="obs">{e(x.nota)}</span>' if x.nota else "")])
+        cierra = bool(r.get("tramos_cierra")) if not nulo(r.get("tramos_cierra")) else False
+        suma = r.get("tramos_suma")
+        cierre = "cierra exacto" if cierra else f"diferencia de {n(r.km - suma)} km contra la ventana" if not nulo(suma) and not nulo(r.km) else ""
+        km_txt = f"km de la ventana: {n(r.km)}" + ("" if r.km_confiable else " (no confiable)") + (f", {cierre}" if cierre else "")
+        filas.append({"cls": "tot", "c": ["Total de la ventana", "", n(r.gasoil, 2), n(suma), "", n(r.coef, 2), "", km_txt]})
+        cuerpo = tabla([("Desde", "l"), ("Hasta", "l"), ("Litros", "r"), ("km tramo", "r"), ("Fuente", "l"), ("Coef tramo", "r"), ("Chofer", "l"), ("Localidad", "l")], filas)
+        det = f"{len(t)} tramo" + ("" if len(t) == 1 else "s")
+    else:
+        c = cargas[cargas.unidad == r.unidad].sort_values("fecha")
+        filas = [[f(x.fecha), e(x.producto), n(x.litros, 2), e(x.chofer), e(x.localidad)] for _, x in c.iterrows()]
+        filas.append({"cls": "tot", "c": [f"{len(c)} cargas", "", n(c.litros.sum(), 2), "", ""]})
+        cuerpo = ('<p class="nota">Sin tramos con km en el mes: solo la lista de cargas.</p>'
+                  + tabla([("Fecha", "l"), ("Producto", "l"), ("Litros", "r"), ("Chofer", "l"), ("Localidad", "l")], filas))
+        det = f"{len(c)} cargas, sin km"
+    if not nulo(r.coef) and not nulo(r.dif):
+        sm = f"coef {n(r.coef, 2)} contra ideal {n(r.ideal, 1)} ({n(r.dif, 2, True)}), {det}"
+    else:
+        sm = det
+    return (f'<details class="hist" id="{pid}-h-{uid}" data-u="{uid}"><summary><b>{uid}</b> {e(r.modelo)} {badge(r.estado)} <span class="sm">{sm}</span></summary>'
+            + ver + cuerpo + "</details>")
+
+
+def historial_html(R, pid):
+    U, T, cargas = R["unidades"], R["tramos"], R["cargas"]
+    crit = U[U.estado == "CRITICO"]
+    resto = U[U.estado != "CRITICO"]
+    ncierra = int(crit.tramos_cierra.fillna(False).astype(bool).sum()) if len(crit) and "tramos_cierra" in crit.columns else 0
+    bc = "".join(bloque_historial(r, T, cargas, pid, True) for _, r in crit.iterrows())
+    br = "".join(bloque_historial(r, T, cargas, pid, False) for _, r in resto.iterrows())
+    return (f'<p class="nota">Tramos de carga a carga dentro de la ventana. Coeficiente de tramo = litros de esa carga × 100 / km del tramo (Regla 2). '
+            f'En {ncierra} de las {len(crit)} críticas la suma de los tramos es igual al km de la ventana (Regla 8). Las unidades sin carga de arranque o sin km muestran solo sus cargas. '
+            f'Tocá cada unidad para ver sus tramos; tocando una patente en cualquier tabla del mes se llega directo a su bloque.</p>'
+            f'<h3>Críticas — {len(crit)}</h3>{bc or "<p class=nota>Sin unidades críticas.</p>"}'
+            f'<h3>Resto de las unidades — {len(resto)}</h3>{br}')
+
+
+def kpi_ralenti(R, prev):
+    """Litros en ralentí del mes calendario y su porcentaje del consumo del motor, contra el mes anterior."""
+    ra = R.get("ralenti")
+    if not ra:
+        return ""
+    k = R["kpis"]
+    var = ""
+    if prev is not None and prev.get("ralenti"):
+        pr = prev["ralenti"]
+        var = variacion(ra["litros"], pr["litros"], prev["nombre_mes"], pct=True, sentido=1)
+        d = round(ra["pct_consumo"], 1) - round(pr["pct_consumo"], 1)
+        var += (f'<div class="kd">{n(pr["pct_consumo"], 1)}{NB}% del consumo en {prev["nombre_mes"]}'
+                + (f' ({n(d, 1, True)}{NB}pp)' if abs(d) >= 0.05 else ", igual") + "</div>")
+    nota = (f"{n(ra['pct_consumo'], 1)}{NB}% del consumo del motor · {n(ra['horas'])} h · {n(ra['lh'], 2)} L/h · mes calendario")
+    return kpi(n(ra["litros"]), "litros en ralentí", nota, var)
+
+
 # ───────────────────────── apartado de un mes ─────────────────────────
 def mes_html(R, prev=None):
     k = R["kpis"]
@@ -164,6 +228,7 @@ coeficiente general <strong>{n(k['coef'], 2)} L/100 km</strong>{comp}.</p>
 {kpi(n(k['urea'], 2), 'litros de urea', 'bidones convertidos (Regla 17)', va('urea', pct=True))}
 {kpi(n(k['ratio_urea'], 2) + NB + '%', 'ratio urea / gasoil', 'sobre la flota operativa', va('ratio_urea', dec=2, unidad=NB + 'pp'))}
 {kpi(n(k['km_prom']), 'km promedio por unidad', 'por ventana medible', va('km_prom', pct=True))}
+{kpi_ralenti(R, prev)}
 </div>
 <h3>Estado de la flota</h3>
 <div class="kpis">
@@ -207,25 +272,8 @@ solo marca desde dónde se miden los km. Coeficiente = litros × 100 / km de la 
 <h3>Ratio bajo, menor a {C.UREA_BAJO:g} % — {len(R['urea_bajo'])} unidades</h3>
 <p class="nota">{cero} de las {len(R['urea_bajo'])} cargaron cero urea en todo el mes.</p>{tabla(cu, filas_urea(R['urea_bajo']))}"""))
 
-    # 4 ── Historial de cargas de las críticas
-    T = R["tramos"]
-    crit = U[U.estado == "CRITICO"]
-    bloques = []
-    for _, r in crit.iterrows():
-        t = T[T.unidad == r.unidad]
-        filas = []
-        for _, x in t.iterrows():
-            filas.append([f(x.desde), f(x.hasta) + (' <span class="tag">2en1</span>' if x.dos_en_uno else ""), n(x.litros, 2),
-                          n(x.km) if not nulo(x.km) else "—", e(x.fuente), n(x.coef, 2) if not nulo(x.coef) else "—",
-                          e(x.chofer), e(x.localidad) + (f' <span class="obs">{e(x.nota)}</span>' if x.nota else "")])
-        cierre = "cierra exacto" if r.tramos_cierra else f"diferencia de {n(r.km - r.tramos_suma)} km contra la ventana"
-        filas.append({"cls": "tot", "c": ["Total de la ventana", "", n(r.gasoil, 2), n(r.tramos_suma), "", n(r.coef, 2), "", f"km de la ventana: {n(r.km)}, {cierre}"]})
-        bloques.append(f'<details class="hist"><summary><b>{e(r.unidad)}</b> {e(r.modelo)} <span class="sm">coef {n(r.coef, 2)} contra ideal {n(r.ideal, 1)} ({n(r.dif, 2, True)}), {len(t)} tramos</span></summary>'
-                       + tabla([("Desde", "l"), ("Hasta", "l"), ("Litros", "r"), ("km tramo", "r"), ("Fuente", "l"), ("Coef tramo", "r"), ("Chofer", "l"), ("Localidad", "l")], filas) + "</details>")
-    ncierra = int(crit.tramos_cierra.sum()) if len(crit) else 0
-    S.append(("historial", "Historial de cargas de las críticas", f"""
-<p class="nota">Tramos de carga a carga dentro de la ventana. Coeficiente de tramo = litros de esa carga × 100 / km del tramo (Regla 2).
-En {ncierra} de las {len(crit)} críticas la suma de los tramos es igual al km de la ventana (Regla 8). Tocá cada unidad para ver sus tramos.</p>{''.join(bloques)}"""))
+    # 4 ── Historial de cargas: todas las unidades, críticas arriba
+    S.append(("historial", "Historial de cargas", historial_html(R, pid)))
 
     # 5 ── Conciliación carga ↔ malla
     CA, CD, SS = R["conc_agregado"], R["conc_detalle"], R["subas_sin_carga"]
@@ -268,22 +316,29 @@ Tolerancia ±{C.TOLERANCIA_LITROS:g} L. Ese corte está por debajo de la resoluc
 <p class="nota"><b>Esta sección va sobre el mes calendario, no sobre la ventana</b> (Regla 20): el Resumen de My Scania informa km y litros inyectados del 1 al último día del mes.
 Por eso el consumo por compra de acá difiere del coeficiente de la tabla principal. Diferencia positiva: se compró más de lo que quemó el motor. Negativa: el motor quemó más de lo comprado. Tres datos crudos, sin umbral.</p>
 """ + tabla([("Unidad", "l"), ("Modelo", "l"), ("km calendario", "r"), ("Tarjeta L", "r"), ("Motor L", "r"), ("Dif. L", "r"), ("Por compra", "r"), ("Real", "r"),
-             ("Compra − real", "r"), ("Ideal", "r"), ("Real vs ideal", "r"), ("Nota", "l")], filas)))
+             ("Compra − real", "r"), ("Ideal", "r"), ("Real vs ideal", "r"), ("Nota", "l")], filas) + ralenti_html(R)))
 
     # 7 ── Choferes
     CH, MC = R["choferes"], R["multichofer"]
-    filas = [[str(i + 1) if not nulo(r.dif) else "", f"<b>{e(r.chofer)}</b>", e(r.unidades), n(r.km), n(r.litros, 2), n(r.coef, 2), n(r.ideal, 2),
-              n(r.dif, 2, True) if not nulo(r.dif) else "—", barra_dif(r.dif), f'<span class="obs">{e(r.aviso)}</span>'] for i, (_, r) in enumerate(CH.iterrows())]
-    t_ch = tabla([("#", "r"), ("Chofer", "l"), ("Unidad(es)", "l"), ("km prorrateados", "r"), ("Gasoil L", "r"), ("Coef", "r"), ("Ideal pond.", "r"), ("Dif", "r"), ("", "l"), ("Aviso", "l")], filas)
+    rk = 0
+    filas = []
+    for _, r in CH.iterrows():
+        if not nulo(r.dif):
+            rk += 1
+        filas.append([str(rk) if not nulo(r.dif) else "", f"<b>{e(r.chofer)}</b>", e(r.unidad), n(r.tramos) if r.tramos else "—", n(r.km), n(r.litros, 2), n(r.coef, 2), n(r.ideal, 1),
+                      n(r.dif, 2, True) if not nulo(r.dif) else "—", barra_dif(r.dif), f'<span class="obs">{e(r.aviso)}</span>'])
+    t_ch = tabla([("#", "r"), ("Chofer", "l"), ("Unidad", "l"), ("Tramos", "r"), ("km de sus tramos", "r"), ("Gasoil L", "r"), ("Coef", "r"), ("Ideal", "r"), ("Dif", "r"), ("", "l"), ("Aviso", "l")], filas)
     t_mc = ""
     if len(MC):
         filas = [[f"<b>{e(r.unidad)}</b>" + (f' <span class="tag">Compartida, {r.n_choferes} choferes</span>' if r.compartida else ""), e(r.chofer), n(r.litros, 2),
-                  n(r.total_unidad, 2), n(r.part, 1) + NB + "%", n(r.km), badge(r.estado)] for _, r in MC.iterrows()]
+                  n(r.total_unidad, 2), n(r.part, 1) + NB + "%", n(r.tramos) if r.tramos else "—", n(r.km), badge(r.estado)] for _, r in MC.iterrows()]
         t_mc = f"<h3>Unidades manejadas por más de un chofer — {MC.unidad.nunique()}</h3>" + tabla(
-            [("Unidad", "l"), ("Chofer", "l"), ("Litros del chofer", "r"), ("Total unidad L", "r"), ("Participación", "r"), ("km prorrateados", "r"), ("Estado de la unidad", "l")], filas)
+            [("Unidad", "l"), ("Chofer", "l"), ("Litros cargados", "r"), ("Total unidad L", "r"), ("Participación", "r"), ("Tramos", "r"), ("km de sus tramos", "r"), ("Estado de la unidad", "l")], filas)
+    nch = CH.chofer.nunique()
     S.append(("choferes", "Choferes", f"""
-<p class="nota">El chofer sale de la columna CONDUCTOR de la tarjeta (Regla 1). Los km de la ventana de cada unidad se reparten entre sus choferes según los litros que cargó cada uno;
-el ideal del chofer es el promedio de los ideales de sus unidades ponderado por km. Figuran los {len(CH)} choferes con cargas en el mes.</p>{t_ch}{t_mc}"""))
+<p class="nota">El chofer sale de la columna CONDUCTOR de la tarjeta (Regla 1). Una fila por chofer y unidad. Cada tramo de la ventana (de carga a carga) queda a nombre del chofer
+de la carga que lo cierra: coeficiente = litros de sus tramos × 100 / km de sus tramos, contra el ideal de esa unidad. Un tramo sin km propio (carga sin evento de malla)
+suma sus litros al tramo siguiente. Límite: un relevo a mitad de tramo queda a nombre de uno solo. Figuran los {nch} choferes con cargas en el mes, en {len(CH)} filas.</p>{t_ch}{t_mc}"""))
 
     # 8 ── Comparativo Filarus vs My Scania
     CP = R["comparativo"]
@@ -304,6 +359,46 @@ En el mes: {vc.get('COINCIDE', 0)} coinciden, {vc.get('LEVE', 0)} leves, {vc.get
     return f"""<article class="apartado" id="{pid}" data-ap="{pid}" hidden>
 <header class="aph"><h1>{mes} {anio}</h1><p>Análisis mensual de flota, ventana carga a carga. Reglas v{R['version_reglas']}.</p></header>
 <nav class="subnav" aria-label="Secciones de {mes}">{nav}</nav>{cuerpo}</article>"""
+
+
+def ralenti_html(R):
+    """Ralentí por unidad, mes calendario. Ranking por % del consumo del motor; fuera del ranking: menos de
+    RALENTI_MIN_MOTOR_L litros de motor, telemetría parcial y el par gemelo (se lee junto, en su propia fila)."""
+    CR, ra = R.get("ralenti_u", pd.DataFrame()), R.get("ralenti")
+    if not len(CR) or not ra:
+        return ""
+    def celdas(r):
+        return [n(r.ralenti_h, 0), n(r.ralenti_pct, 1) + NB + "%" if not nulo(r.ralenti_pct) else "—", n(r.ralenti_l),
+                n(r.ralenti_pct_consumo, 1) + NB + "%" if not nulo(r.ralenti_pct_consumo) else "—", n(r.ralenti_lh, 2)]
+    rk = CR[CR.ralenti_rankea].sort_values("ralenti_pct_consumo", ascending=False)
+    filas = [[str(i + 1), f"<b>{e(r.unidad)}</b>", e(r.modelo), n(r.motor)] + celdas(r) + [""] for i, (_, r) in enumerate(rk.iterrows())]
+    filas = [x[:-1] + [f'<span class="obs">{e(r.nota)}</span>'] for x, (_, r) in zip(filas, rk.iterrows())]
+    resto = CR[~CR.ralenti_rankea].sort_values("ralenti_pct_consumo", ascending=False)
+    for _, r in resto.iterrows():
+        if r.fuera:
+            nt = r.nota
+        elif not nulo(r.par):
+            nt = f"Se lee como par con {r.par}: va en la fila del par."
+        else:
+            nt = f"Menos de {n(C.RALENTI_MIN_MOTOR_L)} L de motor en el mes: fuera del ranking. {r.nota}".strip()
+        filas.append(["", f"<b>{e(r.unidad)}</b>", e(r.modelo), n(r.motor)] + celdas(r) + [f'<span class="obs">{e(nt)}</span>'])
+    for a, b in C.PARES_GEMELOS:
+        g = CR[CR.unidad.isin([a, b]) & ~CR.fuera]
+        if len(g) == 2:
+            rl, rh, mo = g.ralenti_l.sum(), g.ralenti_h.sum(), g.motor.sum()
+            mh = pd.to_numeric(g.motor_h, errors="coerce").sum()
+            filas.append(["", f"Par {e(a)} / {e(b)}", "", n(mo), n(rh, 0), (n(rh * 100 / mh, 1) + NB + "%") if mh else "—", n(rl),
+                          n(rl * 100 / mo, 1) + NB + "%" if mo else "—", n(rl / rh, 2) if rh else "—",
+                          '<span class="obs">Telemetría cruzada: las dos unidades se leen juntas.</span>'])
+    filas.append({"cls": "tot", "c": [f"{ra['unidades']} unidades", "", "", n(ra["motor_l"]), n(ra["horas"], 0),
+                                      (n(ra["pct_tiempo"], 1) + NB + "%") if ra["pct_tiempo"] is not None else "—", n(ra["litros"]),
+                                      n(ra["pct_consumo"], 1) + NB + "%", n(ra["lh"], 2), "Sin las de telemetría parcial"]})
+    return (f'<h3>Ralentí — {n(ra["litros"])} L, {n(ra["pct_consumo"], 1)}{NB}% del consumo del motor</h3>'
+            f'<p class="nota">Mismo período que la tabla de arriba: mes calendario, Resumen de My Scania, con todas sus unidades (también las que no cargaron con tarjeta en el mes). El ralentí ya está dentro de los litros del motor, no se suma. '
+            f'L/h = litros de ralentí / horas de ralentí. Ranking por % del consumo del motor; quedan fuera las unidades con menos de {n(C.RALENTI_MIN_MOTOR_L)} L de motor '
+            f'y las de telemetría parcial (estas tampoco suman en el total). La toma de fuerza no se muestra: da 0 L en todas.</p>'
+            + tabla([("#", "r"), ("Unidad", "l"), ("Modelo", "l"), ("Motor L", "r"), ("Horas ralentí", "r"), ("% del tiempo de motor", "r"), ("Litros ralentí", "r"),
+                     ("% del consumo del motor", "r"), ("L/h", "r"), ("Nota", "l")], filas))
 
 
 def conclusion_html(R, prev):
@@ -327,6 +422,7 @@ def conclusion_html(R, prev):
     # 10.2 hallazgos: un hecho por unidad crítica, con todo lo que el mes muestra de ella
     CR = R["consumo_real"].set_index("unidad") if len(R["consumo_real"]) else None
     CA = R["conc_agregado"].set_index("unidad") if len(R["conc_agregado"]) else None
+    RU = R["ralenti_u"].set_index("unidad") if len(R.get("ralenti_u", [])) else None
     SS = R["subas_sin_carga"]
     A = R["atribucion"]
     hall = []
@@ -337,6 +433,11 @@ def conclusion_html(R, prev):
         if CR is not None and r.unidad in CR.index and not CR.loc[r.unidad].fuera:
             c = CR.loc[r.unidad]
             t += f" El motor quemó {n(c['real'], 2)} L/100 km según My Scania; en el mes calendario compró {n(abs(c.dif_l), 2)} L {'más' if c.dif_l > 0 else 'menos'} de lo que quemó."
+
+        if RU is not None and r.unidad in RU.index and not RU.loc[r.unidad].fuera:
+            c = RU.loc[r.unidad]
+            t += f" {n(c.ralenti_l)} L en ralentí, {n(c.ralenti_pct_consumo, 1)} % de lo que quemó el motor" + (
+                f" (se lee como par con {e(c.par)})." if not nulo(c.par) else ".")
         if CA is not None and r.unidad in CA.index:
             c = CA.loc[r.unidad]
             t += f" Tarjeta contra malla: {n(c.desv_pct, 1, True)} % ({n(c.tarjeta, 2)} L de tarjeta, {n(c.malla, 2)} L de subas)" + (f", {int(c.sin_suba)} carga(s) sin suba." if c.sin_suba else ".")
@@ -371,9 +472,9 @@ def conclusion_html(R, prev):
     CH = R["choferes"]
     med = CH[CH.dif.notna()]
     P.append(("10.4 Choferes", [
-        "Mayor diferencia contra el ideal: " + "; ".join(f"{e(r.chofer)} {n(r.dif, 2, True)} ({e(r.unidades)})" for _, r in med.head(5).iterrows()) + ".",
-        "Menor: " + "; ".join(f"{e(r.chofer)} {n(r.dif, 2, True)} ({e(r.unidades)})" for _, r in med.tail(3).iterrows()) + ".",
-    ] + ([("Cargaron solo en unidades a investigar: " + "; ".join(f"{e(r.chofer)} ({e(r.unidades)})" for _, r in CH[CH.dif.isna()].iterrows()) + ".")] if CH.dif.isna().any() else [])))
+        "Mayor diferencia contra el ideal, por chofer y unidad: " + "; ".join(f"{e(r.chofer)} {n(r.dif, 2, True)} en {e(r.unidad)} ({n(r.km)} km)" for _, r in med.head(5).iterrows()) + ".",
+        "Menor: " + "; ".join(f"{e(r.chofer)} {n(r.dif, 2, True)} en {e(r.unidad)} ({n(r.km)} km)" for _, r in med.tail(3).iterrows()) + ".",
+    ] + ([("Sin coeficiente propio en el mes: " + "; ".join(f"{e(r.chofer)} ({e(r.unidad)})" for _, r in CH[CH.dif.isna()].iterrows()) + ".")] if CH.dif.isna().any() else [])))
     inv = U[U.estado == "A INVESTIGAR"]
     obs = [f"A investigar ({len(inv)}): " + " ".join(f"<b>{e(r.unidad)}</b>: {e(r.motivo)}" + ("" if str(r.motivo).endswith(".") else ".") for _, r in inv.iterrows())] if len(inv) else []
     nc = crit[~crit.tramos_cierra.astype(bool)] if len(crit) else crit
@@ -583,7 +684,8 @@ de las ventanas medibles de los meses cargados, contra el mismo ideal y con los 
         A = m["atribucion"]
         for ch, g in A[A.medible].groupby("chofer"):
             d = regc.setdefault(ch, {"km": 0.0, "l": 0.0, "idkm": 0.0, "m": [None] * len(meses), "us": set()})
-            kmc, lc = g.km.sum(), g.litros.sum()
+            kmc = g.km.sum()
+            lc = (g.litros_tramos if "litros_tramos" in g.columns else g.litros).fillna(g.litros).sum()
             d["km"] += kmc; d["l"] += lc; d["idkm"] += (g.ideal * g.km).sum(); d["us"].update(g.unidad)
             d["m"][i] = lc * 100 / kmc - (g.ideal * g.km).sum() / kmc if kmc else None
     fc, fcd = [], []
@@ -596,7 +698,8 @@ de las ventanas medibles de los meses cargados, contra el mismo ideal y con los 
                    + [n(sum(1 for x in d["m"] if x is not None)), n(d["km"]), n(d["l"], 2), n(coef, 2), n(ideal, 2), n(coef - ideal, 2, True), barra_dif(coef - ideal)]))
     fc.sort(key=lambda x: -x[0])
     S.append(("choferes", "Evaluación por chofer", f"""
-<p class="nota">Diferencia contra el ideal de cada chofer por mes y acumulada, con los km prorrateados por litros cargados. Solo entran los km de unidades medibles.</p>
+<p class="nota">Diferencia contra el ideal de cada chofer por mes y acumulada, sumando todas sus unidades. Desde los meses por ventana, cada chofer suma los km y los litros de los tramos que cerró
+(los meses importados conservan el prorrateo por litros con que se hicieron). Solo entran los km de unidades medibles.</p>
 """ + tabla([("Chofer", "l"), ("Unidades del año", "l")] + [(t, "r") for t in etq] + [("Meses", "r"), ("km acum.", "r"), ("Gasoil acum. L", "r"), ("Coef", "r"), ("Ideal pond.", "r"), ("Dif", "r"), ("", "l")],
             [x[1] for x in fc], "unid")))
 
