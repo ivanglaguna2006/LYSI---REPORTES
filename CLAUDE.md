@@ -46,6 +46,11 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   saber qué día buscar en el disco del tacógrafo. Mes = fecha de cada evento; el mes en curso dice hasta qué día está
   cargado. Se arma en `V.historial()` dentro de la vista. Después de un cambio de software:
   `LYSI_LLAVE_VEL=<llave> python3 cargar_velocidades.py --rearmar --publicar`.
+- **Modelos de descargo** (Word, formulario V029-R00, uno por nivel +80/+60/+40): viven en `adm.velocidades.modelos`
+  (`{"80": {n, b}}`) y viajan dentro de las cajas `velocidades` y `vel_descargos`; Natalia los baja desde su pantalla y
+  Control/Ivo desde la pestaña «Modelos de descargo». `sellar_con_llave` los conserva. Para cambiarlos se edita el Word
+  (copia en `Escritorio\LYSI\VELOCIDADES\Modelos de descargo`) y se republica con `LYSI_ADMIN`.
+- Accesos actuales: Ivo (control y descargos), Laura Godoy (control), Natalia Di Lella (descargos).
 - **Equipo recordado** (decisión de Ivo): la primera vez en cada computadora o celular se entra con mail + contraseña;
   después alcanza con el mail. El navegador guarda la llave del informe (no la contraseña) en `localStorage`
   (`lysi-velocidades-equipo`, por hash de mail); deja de servir cuando cambia la contraseña del informe (rota la

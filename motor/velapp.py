@@ -42,6 +42,9 @@ td.vel-dias{white-space:normal;min-width:170px;max-width:320px;font-size:13px;li
 .vel-det summary{cursor:pointer;font-size:15px}
 .vel-det summary span{color:var(--tx2);font-size:13.5px;margin-left:6px}
 .vel-det .tw{margin:8px 0 4px}
+.vel-mods{display:grid;gap:12px;margin:12px 0}
+.vel-mod{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;border:1px solid var(--ln);border-radius:10px;padding:14px 18px;background:#fff}
+.vel-mod p{margin:4px 0 0;color:var(--tx2);font-size:14px;max-width:70ch}
 .vel-olv{background:none;border:0;padding:0;margin:6px 0 0;color:var(--tx2);font:13.5px var(--cu);text-decoration:underline;cursor:pointer}
 """
 
@@ -174,12 +177,23 @@ function velAnioHtml(d,y){var x=d.historial.anios[y],c=x.cuenta,pid="va"+y,h="";
  x.meses.forEach(function(m){var mm=d.historial.meses[m],f=mm.ranking.filas[0];h+="<tr><td>"+esc(mayus(mm.nombre))+(mm.parcial?' <span class="vel-mk">hasta el '+esc(velDM(mm.hasta))+"</span>":"")+'</td><td class="r"><b>'+mm.cuenta["80"]+'</b></td><td class="r">'+num(mm.cuenta["60"])+'</td><td class="r">'+num(mm.cuenta["40"])+'</td><td class="r">'+num(mm.total)+'</td><td class="r">'+mm.ranking.filas.filter(function(z){return z.n80;}).length+"</td><td>"+(f?esc(f.chofer)+" ("+f.n80+" de +80)":"—")+"</td></tr>";});
  h+="</tbody></table></div></section>";
  h+='<section id="'+pid+'-rk"><h2>Ranking de choferes del año</h2>'+velRanking(x.ranking)+"</section></article>";return h;}
+// ── Modelos de descargo (Word, formulario V029-R00): se bajan desde la app ──
+var VEL_MOD_TXT={"80":"Falta grave: pide el descargo, menciona la verificación con el disco del tacógrafo y el límite de 80 km/h para sustancias peligrosas.","60":"Pide los motivos por superar 60 km/h en avenidas y rutas que atraviesan zonas urbanas, con la cantidad de excesos de la semana.","40":"Aviso preventivo por superar 40 km/h en calles urbanas; pide los motivos."};
+function velModelosHtml(mods){var ks=Object.keys(mods||{}).sort().reverse(),h="";
+ if(!ks.length)return'<p class="nota">Todavía no hay modelos cargados.</p>';
+ h+='<p class="nota">Formulario V029-R00, uno por nivel de exceso. Lo resaltado en amarillo es lo que se completa para cada chofer: nombre, días, unidad, velocidades y lugares (salen del control de la semana).</p><div class="vel-mods">';
+ ks.forEach(function(k){h+='<div class="vel-mod"><div><b>Exceso de más de '+esc(k)+' km/h</b><p>'+esc(VEL_MOD_TXT[k]||"")+'</p></div><button type="button" class="btn" data-vmod="'+esc(k)+'">Descargar el modelo (Word)</button></div>';});
+ return h+"</div>";}
+function velBajarModelo(k){var m=VEL&&VEL.mods&&VEL.mods[k];if(!m)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([b64(m.b)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));a.download=m.n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);}
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-vmod]");if(b)velBajarModelo(b.getAttribute("data-vmod"));});
 function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",partes="";
  ss.forEach(function(s,i){tabs+='<button type="button" data-ir="v'+s.replace(/-/g,"")+'">'+esc(velTab(s))+"</button>";partes+=velSemanaHtml(d,s,ed);});
  var hi=d.historial||{meses:{},anios:{}},ms=Object.keys(hi.meses).sort(),ys=Object.keys(hi.anios).sort().reverse();
  if(ms.length){tabs+='<span class="sep"></span>';
   ys.forEach(function(y){tabs+='<button type="button" data-ir="va'+y+'">Año '+esc(y)+"</button>";partes+=velAnioHtml(d,y);});
   ms.slice().reverse().forEach(function(m,i){var k=ms.indexOf(m);tabs+='<button type="button" data-ir="vm'+m.replace(/-/g,"")+'">'+esc(mayus(hi.meses[m].nombre))+"</button>";partes+=velMesHtml(d,m,k>0?ms[k-1]:null);});}
+ if(d.modelos&&Object.keys(d.modelos).length){tabs+='<span class="sep"></span><button type="button" data-ir="vmod">Modelos de descargo</button>';
+  partes+='<article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(d.modelos)+"</section></article>";}
  if(!ss.length)return'<template data-tabs></template><div data-inicio=""></div><article class="apartado" id="v0"><header class="aph"><h1>Informe de velocidades</h1><p>Todavía no hay ninguna semana cargada.</p></header></article>';
  return'<template data-tabs>'+tabs+'</template><div data-inicio="v'+ss[0].replace(/-/g,"")+'"></div>'+partes;}
 function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;
@@ -199,10 +213,10 @@ function velAbrirCaja(caja,mail,pw){
  return abrir(LYSI.cajas[caja],k).then(function(h){return{h:h,k:k};},function(e){if(e&&e.message==="clave"){var r=velRec();delete r[idMail(mail)];velRecGuardar(r);pintarOlvidar();throw new Error("recordar");}throw e;});}
 function abrirVel(fm,pw,mail){var accC=LYSI.accesos&&LYSI.accesos.velocidades,accD=LYSI.accesos&&LYSI.accesos.vel_descargos,id=idMail(mail);
  if(!LYSI.cajas||!LYSI.cajas.velocidades)return Promise.reject(new Error("todavía no hay reportes publicados"));
- if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
+ if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
   verReporte(velHtml(d,VEL.ed),"Informe de velocidades",false);velPintarEstados();actividad();});
- if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
-  verReporte('<template data-tabs></template><div data-inicio="vd0"></div><article class="apartado" id="vd0"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header></article>',"Informe de velocidades · Descargos",false);actividad();});
+ if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
+  verReporte('<template data-tabs><button type="button" data-ir="vd0">Descargos</button><button type="button" data-ir="vmod">Modelos de descargo</button></template><div data-inicio="vd0"></div><article class="apartado" id="vd0" data-vel="1"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header><section id="vd0-mod"><h2>Modelos de descargo</h2>'+velModelosHtml(VEL.mods)+'</section></article><article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(VEL.mods)+"</section></article>","Informe de velocidades · Descargos",false);actividad();});
  return Promise.reject(new Error("mail"));}
 (function(){var fm=document.querySelector('[data-caja="velocidades"]');if(!fm)return;
  puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"),velRecordado);
@@ -256,7 +270,7 @@ function velSellar(cv,vistaTxt,descTxt){var u=ADM.usuarios||{},ks=Object.keys(u)
  var mm=ADM.maestras||{},igual=cv===ADM.claves.velocidades,M1=(igual&&mm.velocidades)||a64(azar(64)),M2=(igual&&mm.vel_descargos)||a64(azar(64)),out={cajas:{},accesos:{velocidades:{},vel_descargos:{}},maestras:{velocidades:M1,vel_descargos:M2},rota:!(igual&&mm.velocidades)};
  function txt(id,t){if(t!=null)return Promise.resolve(t);var c=LYSI.cajas&&LYSI.cajas[id],k=maestraActual(id);if(!c||!k)return Promise.reject(new Error("no se puede abrir lo publicado del Informe de velocidades con las llaves guardadas"));return abrir(c,k);}
  function envolver(ms,M,dest){return ms.reduce(function(pr,m){return pr.then(function(){return cifrar(M,mailPlano(m)+"\n"+cv).then(function(c){dest[idMail(m)]=c;});});},Promise.resolve());}
- return txt("velocidades",vistaTxt).then(function(t){return cifrar(t,b64(M1),true);}).then(function(c){out.cajas.velocidades=c;return txt("vel_descargos",descTxt);}).then(function(t){return cifrar(t,b64(M2));}).then(function(c){out.cajas.vel_descargos=c;
+ return txt("velocidades",vistaTxt).then(function(t){return cifrar(t,b64(M1),true);}).then(function(c){out.cajas.velocidades=c;return txt("vel_descargos",descTxt);}).then(function(t){return cifrar(t,b64(M2),true);}).then(function(c){out.cajas.vel_descargos=c;
   return envolver(ctrl,M1,out.accesos.velocidades);}).then(function(){return envolver(des,M2,out.accesos.vel_descargos);}).then(function(){return out;});}
 function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.trim(),g=gh(),con=ADM.acciones;
  if(!r||!r.ok)return;
@@ -270,8 +284,8 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
  $("vel-publicar").disabled=true;estado(el,"Cifrando…");
  var v=ADM.velocidades=ADM.velocidades||{};["kb","kc","kd"].forEach(function(k){if(!v[k])v[k]=a64(azar(64));});
  var gen=new Date(),generado=("0"+gen.getDate()).slice(-2)+"/"+("0"+(gen.getMonth()+1)).slice(-2)+"/"+gen.getFullYear()+" "+("0"+gen.getHours()).slice(-2)+":"+("0"+gen.getMinutes()).slice(-2);
- var vista=r.vista;vista.conexion={o:con.o,r:con.r,t:con.t,kc:v.kc,kd:v.kd};vista.generado=generado;
- var desc={v:1,conexion:{o:con.o,r:con.r,t:con.t,kd:v.kd},generado:generado},VS=null;
+ var vista=r.vista;vista.conexion={o:con.o,r:con.r,t:con.t,kc:v.kc,kd:v.kd};vista.generado=generado;vista.modelos=v.modelos||{};
+ var desc={v:1,conexion:{o:con.o,r:con.r,t:con.t,kd:v.kd},modelos:v.modelos||{},generado:generado},VS=null;
  cifrar(r.base,b64(v.kb),true).then(function(cb){return velSellar(cv,JSON.stringify(vista),JSON.stringify(desc)).then(function(vs){VS=vs;VS.cajas.vel_base=cb;});})
   .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(JSON.stringify(ADM),ADM.claves.admin);})
   .then(function(c2){var nuevo={},k;for(k in LYSI)nuevo[k]=LYSI[k];nuevo.v=3;nuevo.cajas={};for(k in (LYSI.cajas||{}))nuevo.cajas[k]=LYSI.cajas[k];for(k in VS.cajas)nuevo.cajas[k]=VS.cajas[k];

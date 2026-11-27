@@ -553,12 +553,15 @@ def sellar(nuevo, adm, base, P, generado, rotar=False):
     k1 = _maestra(adm, CAJA, rotar, P)
     carga = vista(base, vel.get("parametros"))
     carga["conexion"] = {"o": con["o"], "r": con["r"], "t": con["t"], "kc": vel["kc"], "kd": vel["kd"]}
+    # modelos de descargo (Word): viajan dentro de las dos cajas, solo los baja quien tiene acceso
+    carga["modelos"] = vel.get("modelos") or {}
     carga["generado"] = generado
     nuevo["cajas"][CAJA] = P.cifrar(_json.dumps(carga, ensure_ascii=False, separators=(",", ":")), k1, True)
     nuevo["accesos"][CAJA] = {P.id_mail(m): P.cifrar(adm["maestras"][CAJA], P.mail_plano(m) + "\n" + pw) for m in ctrl}
     # conexión para Descargos
     k2 = _maestra(adm, CAJA_DESC, rotar, P)
-    nuevo["cajas"][CAJA_DESC] = P.cifrar(_json.dumps({"v": 1, "conexion": {"o": con["o"], "r": con["r"], "t": con["t"], "kd": vel["kd"]}, "generado": generado}), k2)
+    nuevo["cajas"][CAJA_DESC] = P.cifrar(_json.dumps({"v": 1, "conexion": {"o": con["o"], "r": con["r"], "t": con["t"], "kd": vel["kd"]},
+                                                      "modelos": vel.get("modelos") or {}, "generado": generado}), k2, True)
     nuevo["accesos"][CAJA_DESC] = {P.id_mail(m): P.cifrar(adm["maestras"][CAJA_DESC], P.mail_plano(m) + "\n" + pw) for m in desc}
     nuevo["v"] = 3
     sems = sorted(base["semanas"])
@@ -622,6 +625,7 @@ def sellar_con_llave(nuevo, datos, llave, base, P, generado):
     nuevo["cajas"][CAJA_BASE] = P.cifrar(_json.dumps(base, ensure_ascii=False, separators=(",", ":")), llave["kb"], True)
     carga = vista(base, actual.get("parametros"))
     carga["conexion"] = actual.get("conexion")
+    carga["modelos"] = actual.get("modelos") or {}
     carga["generado"] = generado
     nuevo["cajas"][CAJA] = P.cifrar(_json.dumps(carga, ensure_ascii=False, separators=(",", ":")), llave["mv"], True)
     sems = sorted(base["semanas"])
