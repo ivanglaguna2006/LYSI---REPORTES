@@ -4,7 +4,7 @@ Este repositorio aloja la app de reportes de LYSI (GitHub Pages):
 https://ivanglaguna2006.github.io/LYSI---REPORTES/
 
 - `index.html`: la app (pantalla de acceso, consulta y Administración). No tiene datos.
-- La pantalla de inicio tiene una **hoja por área** (pestañas bajo el título). Hoy hay una sola, «Administración y control», con el Informe de combustible, el Informe de mantenimiento y, en «Herramientas», el procesador de Declaraciones RENPRE y la Circulación nocturna. Para sumar un área se agrega una entrada en `AREAS` (`motor/app.py`) y se regenera `index.html`; las tarjetas de reporte conservan sus ids porque el JavaScript los usa tal cual.
+- La pantalla de inicio tiene una **hoja por área** (pestañas bajo el título). Hoy hay una sola, «Administración y control», con el Informe de combustible, el Informe de mantenimiento, el Informe de velocidades y, en «Herramientas», el procesador de Declaraciones RENPRE y la Circulación nocturna. Para sumar un área se agrega una entrada en `AREAS` (`motor/app.py`) y se regenera `index.html`; las tarjetas de reporte conservan sus ids porque el JavaScript los usa tal cual.
 - `originales.json`: los dos Excel del Informe de mantenimiento, **cifrados**; lo escribe `cargar_gastos.py`. La app lo baja solo cuando alguien pide el Excel original.
 - `datos.json`: los reportes y los archivos fuente, **cifrados**. Nunca editarlo a mano ni reemplazarlo por otra cosa: la app deja de abrir.
 - `motor/`: el código de cálculo (reglas del Prompt Maestro v4.7). Es el mismo que la app lleva adentro.
@@ -16,6 +16,52 @@ https://ivanglaguna2006.github.io/LYSI---REPORTES/
 - `control_renpre.py`: `python3 control_renpre.py <remitos.xlsx> <declaraciones.xls>` imprime el control en texto (`--html x.html` guarda la pantalla). No publica nada.
 - `motor/nocturna.py`: completa la planilla de circulación nocturna (herramienta «Circulación nocturna» del inicio). Corre en el navegador con Pyodide y desde la consola con `control_nocturna.py`.
 - `control_nocturna.py`: `python3 control_nocturna.py <planilla.xlsx> [salida.xlsx]` guarda `<planilla>_procesado.xlsx` validado contra el original. No publica nada.
+- `motor/velocidades.py`, `motor/velapp.py`, `control_velocidades.py`, `cargar_velocidades.py`: el Informe de velocidades (ver su sección).
+
+## Informe de velocidades (semanal)
+
+Apartado «Informe de velocidades» de Administración y control: cada lunes se carga el Detalle de Infracciones de
+Filarus de la semana anterior (lunes a domingo, sin flota ni móvil, toda la flota), se controla cada +80 contra el
+disco del tacógrafo y de ahí salen los avisos y descargos. Especificación: proyecto «LYSI app», documento «Informe
+semanal de velocidades — Especificación para la app». Código: `motor/velocidades.py` (lectura, controles, armado de
+la semana; corre también en Pyodide), `motor/velapp.py` (tarjeta, pantalla y carga desde Administración; se inyecta
+en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocidades.py` (publica).
+
+- **Export**: hoja `FilarusXls`, encabezados exactos Movil, Chofer, Flota, Fecha/Hora, Riesgo, Descripcion,
+  Referencia, Lugar. Interno = lo que va entre paréntesis de Movil (`215`, `T052`); se compara por interno. De
+  Descripcion salen nivel (+40/+60/+80), velocidad máx. y, en +80, la duración. `[ Seleccione Chofer ]` o vacío =
+  sin chofer. Clave de evento = Movil + Fecha/Hora + Descripcion; lo repetido se descarta, nada se pisa ni se corrige.
+- **Referencias para validar**: octubre 2026 = 3 653 eventos (53 de +80, de 12 choferes); semana 16–22/11/2026 =
+  739 eventos (2 de +80, 479 de +60, 258 de +40).
+- **Dónde queda cada cosa en `datos.json`**: `cajas.vel_base` (todos los eventos, cifrados con `adm.velocidades.kb`,
+  clave fija: solo la usan los scripts y la carga desde Administración); `cajas.velocidades` (la vista de cada
+  semana ya armada + conexión al repositorio privado, maestra `velocidades`, para Control y Administración);
+  `cajas.vel_descargos` (solo la conexión y la llave `kd`, maestra `vel_descargos`, para Descargos). Misma
+  contraseña (`adm.claves.velocidades`) para las dos cajas; permisos en `adm.usuarios`: `velocidades_control`
+  y `velocidades_descargos`. Con su mail, Descargos no puede descifrar los eventos. `info.velocidades` lleva la
+  lista de semanas cargadas (lunes ISO) para el tablero del inicio.
+- Lo que escriben las compañeras (control, OK, resumen, descargos) va al repositorio privado de las acciones
+  (`adm.acciones`), en archivos propios cifrados con `kc` (control) y `kd` (descargos). Por eso la conexión de
+  Acciones tiene que estar configurada antes de la primera carga.
+- Las dos maestras rotan en cada publicación (`velSellar` en la app, `V.sellar` en Python); `publicar()` de
+  Combustible también las re-sella y re-envuelve los accesos, así que un mail nuevo con permiso entra al publicar.
+- Parámetros de prioridad (`V.PARAMETROS`: alta > 90 km/h o reincidente; preventivo = un solo +80 de hasta 81 km/h;
+  reincidencia 4 semanas; 2 unidades top) son provisorios; los definitivos se guardan en `adm.velocidades.parametros`.
+
+### Carga de los lunes (o a mano)
+
+1. `git pull`.
+2. Bajar el export: Filarus → Reportes → Detalle de Infracciones, Fecha Desde = lunes, Fecha Hasta = domingo,
+   flota y móvil vacíos, Generar Informe → Exportar a Excel. Baja solo a Descargas como
+   `DetInfracciones-AAAA-MM-DD-ADMIN.xlsx` (fecha de descarga). Guardar una copia en
+   `Escritorio\LYSI\VELOCIDADES\Semana AAAA-MM-DD al AAAA-MM-DD.xlsx` (carpeta de Ivo para los exports).
+3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_velocidades.py <export.xlsx> --semana AAAA-MM-DD`
+   (el lunes). Sin `--semana` el archivo se reparte por semana (historia). La primera vez agregar
+   `LYSI_VELOCIDADES='<contraseña del informe>'`.
+4. Mostrarle el control a Ivo (eventos por nivel, +80 por chofer, datos raros) y **esperar su OK**. Sin OK no se publica.
+5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`. Después avisar por mail a las compañeras
+   (Gmail de Ivo): solo que hay una semana nueva y cuántos +80 tiene, con el link a la app; sin nombres ni detalles.
+6. Si Filarus pide iniciar sesión o no responde, no se publica: se le avisa a Ivo.
 
 ## Circulación nocturna
 

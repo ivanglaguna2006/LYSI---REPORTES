@@ -1,0 +1,211 @@
+# -*- coding: utf-8 -*-
+"""Informe de velocidades dentro de la app: tarjeta, pantalla semanal, carga desde Administración.
+
+Se inyecta en ``motor/app.py`` (``construir``): CSS en la hoja de estilos, HTML_ADM en la pantalla de
+Administración y JS dentro del cierre de JS_UI (comparte ``$``, ``estado``, ``abrir``, ``cifrar``, etc.).
+El cálculo vive en ``motor/velocidades.py`` (Pyodide en el navegador para la carga; la vista semanal ya
+viene armada dentro de la caja «velocidades»). Especificación: proyecto «LYSI app», documento «Informe
+semanal de velocidades — Especificación para la app».
+"""
+
+CSS = r"""
+.vel-g{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin:26px 0 8px}
+.vel-g h3{margin:0}
+.vel-g .vp{display:inline-block;border-radius:14px;padding:2px 11px;font:600 13px var(--ti);white-space:nowrap}
+.vp.alta{background:#FBE4E1;color:#8A1F11}.vp.seg{background:#FFF1D6;color:#7A4A00}.vp.prev{background:#E8EEF5;color:#274562}.vp.sin{background:var(--bg2);color:var(--tx2)}
+.vel-g .vd{color:var(--tx2);font-size:14px}
+.vel-g .vr{font:600 12px var(--cu);background:var(--ink);color:#fff;border-radius:3px;padding:1px 6px}
+.vel-mk{display:inline-block;font-size:11.5px;font-weight:600;color:#7A4A00;background:#FFF1D6;border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:middle}
+.vel-ok{display:inline-flex;align-items:center;gap:8px;background:var(--lima0);color:#2C3A14;border-radius:20px;padding:5px 14px;font:600 14px var(--ti);margin:0 8px 6px 0}
+.vel-ok.pend{background:#FFF1D6;color:#7A4A00}
+.vel-ok.hecho{background:var(--lima0);color:#2C3A14}
+.vel-ok.cerr{background:#E8EEF5;color:#274562}
+.vel-est{display:flex;flex-wrap:wrap;gap:4px 6px;margin:14px 0 0}
+td.vel-c{white-space:normal;min-width:150px}
+td.vel-c select,td.vel-c input{font:14px var(--cu);border:1px solid #B7BBB1;border-radius:5px;padding:4px 7px;background:#fff;color:var(--tx);max-width:100%}
+td.vel-c input{width:260px;max-width:100%}
+td.vel-c input[aria-invalid=true],td.vel-c select[aria-invalid=true]{border-color:#C62828;background:#FFF5F4}
+td.vel-c .vh{color:var(--tx2);font-size:13px;white-space:normal;min-width:180px;display:inline-block}
+td.lug{white-space:normal;min-width:220px;max-width:420px;color:var(--tx2);font-size:13px;line-height:1.35}
+.vel-acc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 6px}
+.vel-nota{color:var(--tx2);font-size:14px;margin:6px 0 0}
+.vel-list{margin:6px 0 0;padding-left:20px}
+.vel-list li{margin:3px 0}
+.vel-bar{position:sticky;bottom:0;z-index:25;background:#fff;border-top:1px solid var(--ln);padding:10px 0;margin-top:30px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vel-bar .vt{color:var(--tx2);font-size:14px;flex:1;min-width:200px}
+.vel-sin{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 0}
+.vel-sin .kpi .kv{font-size:30px}
+"""
+
+HTML_ADM = r"""<section id="vel-adm"><h2>Informe de velocidades</h2>
+<p class="nota" id="vel-nota"></p>
+<div class="slot"><div class="q">Detalle de Infracciones de Filarus<small>DetInfracciones-AAAA-MM-DD-ADMIN.xlsx · una semana, de lunes a domingo, toda la flota</small></div><div class="e" id="vel-arch-e">Sin cargar</div><input type="file" accept=".xlsx" id="vel-arch" aria-label="Export de Detalle de Infracciones"><span></span></div>
+<div class="fila"><label for="vel-sem">Semana (lunes)</label><input type="date" id="vel-sem" autocomplete="off"><span class="nota" style="margin:0">Con la semana cargada, un evento de otra fecha corta la carga. Dejala vacía para cargar historia (se reparte por semana).</span></div>
+<div class="fila"><button type="button" class="btn pri" id="vel-control" disabled>Controlar</button><button type="button" class="btn" id="vel-publicar" disabled>Publicar la semana</button></div>
+<div id="vel-estado" role="status"></div><pre id="vel-res" hidden style="white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:12px 14px;max-height:420px;overflow:auto"></pre></section>
+"""
+
+PY_CARGA = r"""
+import json
+from motor import velocidades as V
+sem, nombre, params = VEL_ARGS
+params = json.loads(params) if params else None
+base = json.load(open('/vel/base.json', encoding='utf-8'))
+out = {"ok": False, "texto": [], "confirmar": False}
+try:
+    evs, prob = V.leer('/vel/entrada.xlsx')
+    res = V.controlar(evs, base, sem or None, prob)
+    out["texto"] = V.texto_control(res)
+    if res["ok"] and not res["confirmar"] and not res["nuevos"]:
+        out["texto"].append("Nada nuevo para publicar: todos los eventos ya estaban cargados.")
+    elif res["ok"] and not res["confirmar"]:
+        V.incorporar(base, res["nuevos"], nombre)
+        out["ok"] = True
+        out["nuevos"] = len(res["nuevos"])
+        for s in res["por_semana"]:
+            out["texto"] += V.texto_semana(V.armar_semana(base, s, {}, params))
+        out["base"] = json.dumps(base, ensure_ascii=False, separators=(",", ":"))
+        out["vista"] = V.vista(base, params)
+        out["semanas"] = sorted(base["semanas"])
+        out["eventos"] = sum(len(s["eventos"]) for s in base["semanas"].values())
+    elif res["confirmar"]:
+        out["confirmar"] = True
+except V.ErrorVelocidades as e:
+    out["texto"] = ["No se carga: " + str(e)]
+json.dumps(out, ensure_ascii=False)
+"""
+
+JS = r"""
+// ───────────── Informe de velocidades ─────────────
+// Control y Administración abren la caja «velocidades» (vista semanal + conexión al repositorio privado);
+// Descargos abre «vel_descargos» (solo la conexión y su llave). Misma contraseña, maestras distintas.
+var VEL=null,VELA={arch:null,res:null};
+var VEL_MESES=MESES;
+function velD(iso){var p=iso.slice(0,10).split("-");return{y:Number(p[0]),m:Number(p[1]),d:Number(p[2])};}
+function velDM(iso){var x=velD(iso);return("0"+x.d).slice(-2)+"/"+("0"+x.m).slice(-2);}
+function velDMY(iso){return velDM(iso)+"/"+velD(iso).y;}
+function velHasta(lunes){var d=new Date(lunes.slice(0,10)+"T12:00:00");d.setDate(d.getDate()+6);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function velTitulo(s){var a=velD(s),b=velD(velHasta(s));
+ if(a.m===b.m)return"Semana del "+a.d+" al "+b.d+" de "+VEL_MESES[b.m]+" de "+b.y;
+ return"Semana del "+a.d+" de "+VEL_MESES[a.m]+" al "+b.d+" de "+VEL_MESES[b.m]+" de "+b.y;}
+function velTab(s){var a=velD(s),b=velD(velHasta(s));return a.d+"–"+b.d+"/"+("0"+b.m).slice(-2)+(a.m!==b.m?" ("+("0"+a.m).slice(-2)+")":"");}
+function velHora(f){return velDM(f)+" "+f.slice(11,16);}
+function velDur(s){if(s==null)return"—";return s>=60?Math.floor(s/60)+" min "+("0"+(s%60)).slice(-2)+" s":s+" s";}
+function velLugar(e){var l=(e.lug||"").split(",")[0].trim(),p=[];if(e.ref)p.push(e.ref);if(l)p.push(l);return p.join(" · ");}
+function velPrioCls(p){return p==="Prioridad alta"?"alta":p==="Seguimiento"?"seg":p==="Preventivo"?"prev":"sin";}
+function velVar(a,b){if(b==null)return'<div class="kn">sin semana anterior</div>';var d=a-b;return'<div class="kn">semana anterior: '+b+(d?" ("+(d>0?"+":"−")+Math.abs(d)+")":"")+"</div>";}
+function velKpi(v,l,ant,e){return'<div class="kpi"'+(e?' data-e="'+e+'"':"")+'><div class="kv">'+v+'</div><div class="kl">'+l+'</div>'+velVar(v,ant)+"</div>";}
+// Campos de control (disco y detalle). Se habilitan cuando hay conexión con el repositorio privado (paso de control).
+var VEL_DISCO=["","Coincide","No coincide","Sin disco","Disco ilegible"];
+function velCampos(clave,ed){if(!ed)return'<td class="vel-c"><span class="vh">—</span></td><td class="vel-c"><span class="vh">—</span></td>';
+ var o=VEL_DISCO.map(function(x){return'<option value="'+esc(x)+'">'+(x||"Elegí…")+"</option>";}).join("");
+ return'<td class="vel-c"><select data-vk="'+esc(clave)+'" data-vc="disco" aria-label="Disco tacógrafo">'+o+'</select></td><td class="vel-c"><input type="text" maxlength="300" data-vk="'+esc(clave)+'" data-vc="detalle" placeholder="Detalle" aria-label="Detalle"></td>';}
+function velSemanaHtml(d,s,ed){var w=d.semanas[s],c=w.cuenta,a=w.cuenta_ant,pid="v"+s.replace(/-/g,""),h="";
+ h+='<article class="apartado" id="'+pid+'" data-ap="'+pid+'" data-vsem="'+s+'" hidden><header class="aph"><h1>'+esc(velTitulo(s))+'</h1><p>Excesos de velocidad registrados por Filarus, de lunes a domingo. Se controla cada +80 contra el disco del tacógrafo.</p><div class="vel-est" id="'+pid+'-est"></div></header>';
+ h+='<section id="'+pid+'-resumen" data-kpis="resumen"><h2>Excesos de la semana</h2><div class="kpis">'+velKpi(c["80"],"excesos +80",a?a["80"]:null,"c")+velKpi(c["60"],"excesos +60",a?a["60"]:null,"a")+velKpi(c["40"],"excesos +40",a?a["40"]:null)+"</div></section>";
+ h+='<section id="'+pid+'-80"><h2>Excesos +80 a controlar</h2>';
+ if(!w.grupos80.length)h+='<p class="nota">No hubo excesos +80 esta semana.</p>';
+ w.grupos80.forEach(function(g){var pc=velPrioCls(g.prioridad);
+  h+='<div class="vel-g"><h3>'+esc(g.chofer)+'</h3><span class="vp '+pc+'" data-vp="'+esc(g.chofer)+'">'+esc(g.prioridad)+'</span>'+(g.reincidente?'<span class="vr">reincidente</span>':"")+'<span class="vd">'+g.cantidad+(g.cantidad===1?" evento":" eventos")+" · máx. "+(g.vmax==null?"—":g.vmax+" km/h")+(g.dmax!=null?" · más largo "+velDur(g.dmax):"")+" · "+esc(g.moviles.join(", "))+"</span></div>";
+  h+='<div class="tw"><table><thead><tr><th>Fecha y hora</th><th>Móvil</th><th class="r">Vel. máx.</th><th class="r">Duración</th><th>Lugar</th><th>Disco tacógrafo</th><th>Detalle</th></tr></thead><tbody>';
+  g.eventos.forEach(function(e){h+="<tr><td>"+esc(velHora(e.f))+"</td><td>"+esc(e.m)+'</td><td class="r">'+(e.v==null?"—":e.v+" km/h")+(e.mk.indexOf("dato a revisar")>=0?'<span class="vel-mk">revisar</span>':"")+'</td><td class="r">'+velDur(e.s)+'</td><td class="lug">'+esc(velLugar(e))+"</td>"+velCampos(e.k,ed)+"</tr>";});
+  h+="</tbody></table></div>";});
+ h+="</section>";
+ h+='<section id="'+pid+'-top"><h2>Unidades con más +60 y +40</h2><p class="nota">Las '+(d.parametros.top_unidades||2)+' primeras de cada nivel. Una fila por unidad; el lugar es el que más se repite.</p>';
+ [["60","Más excesos +60"],["40","Más excesos +40"]].forEach(function(x){var xs=w.top[x[0]]||[];h+="<h3>"+x[1]+"</h3>";
+  if(!xs.length){h+='<p class="nota">Sin eventos de este nivel.</p>';return;}
+  h+='<div class="tw"><table><thead><tr><th>Unidad</th><th>Chofer</th><th class="r">Eventos</th><th class="r">Vel. máx.</th><th>Lugar más repetido</th><th>Disco tacógrafo</th><th>Detalle</th></tr></thead><tbody>';
+  xs.forEach(function(u){var ch=u.choferes.map(function(p){return esc(p[0])+(u.choferes.length>1?" ("+p[1]+")":"");}).join(", ");
+   h+="<tr><td>"+esc(u.movil)+"</td><td>"+ch+'</td><td class="r">'+u.cantidad+'</td><td class="r">'+(u.vmax==null?"—":u.vmax+" km/h")+'</td><td class="lug">'+esc(u.lugar||"—")+(u.lugar_veces>1?" ("+u.lugar_veces+")":"")+"</td>"+velCampos("u:"+x[0]+":"+u.interno,ed)+"</tr>";});
+  h+="</tbody></table></div>";});
+ h+="</section>";
+ var r=w.revisar;h+='<section id="'+pid+'-rev"><h2>Datos a revisar</h2><div class="vel-sin">'
+  +'<div class="kpi"><div class="kv">'+r.sin_chofer_total+'</div><div class="kl">eventos sin chofer</div><div class="kn">'+(r.sin_chofer.length?esc(r.sin_chofer.map(function(x){return x.interno+" ("+x.eventos+")";}).join(", ")):"—")+"</div></div>"
+  +'<div class="kpi"><div class="kv">'+r["80_bajo"].length+'</div><div class="kl">+80 con vel. máx. de 80 o menos</div><div class="kn">'+(r["80_bajo"].length?esc(r["80_bajo"].map(function(e){return e.m+" "+velHora(e.f)+" ("+e.v+" km/h)";}).join(", ")):"—")+"</div></div>"
+  +'<div class="kpi"><div class="kv">'+r.sin_eventos.length+'</div><div class="kl">unidades sin eventos esta semana</div><div class="kn">'+(a?(r.sin_eventos.length?"Tenían la semana anterior: "+esc(r.sin_eventos.map(function(x){return x.movil+" ("+x.eventos_ant+")";}).join(", ")):"—"):"sin semana anterior cargada")+"</div></div></div>";
+ h+='<p class="vel-nota">Nada de esto se corrige: queda como vino de Filarus, marcado para que se revise.</p></section>';
+ h+='<div class="vel-bar" id="'+pid+'-bar"></div></article>';return h;}
+function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",partes="";
+ ss.forEach(function(s,i){tabs+='<button type="button" data-ir="v'+s.replace(/-/g,"")+'">'+esc(velTab(s))+"</button>";partes+=velSemanaHtml(d,s,ed);});
+ if(!ss.length)return'<template data-tabs></template><div data-inicio=""></div><article class="apartado" id="v0"><header class="aph"><h1>Informe de velocidades</h1><p>Todavía no hay ninguna semana cargada.</p></header></article>';
+ return'<template data-tabs>'+tabs+'</template><div data-inicio="v'+ss[0].replace(/-/g,"")+'"></div>'+partes;}
+function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;
+ el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");
+ if(bar)bar.innerHTML='<span class="vt">'+(VEL.ed?"":"El control con tacógrafos se habilita en el próximo paso.")+"</span>";});}
+function abrirVel(fm,pw,mail){var accC=LYSI.accesos&&LYSI.accesos.velocidades,accD=LYSI.accesos&&LYSI.accesos.vel_descargos,id=idMail(mail);
+ if(!LYSI.cajas||!LYSI.cajas.velocidades)return Promise.reject(new Error("todavía no hay reportes publicados"));
+ if(accC&&accC[id])return abrirReporte(LYSI,"velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
+  verReporte(velHtml(d,VEL.ed),"Informe de velocidades",false);velPintarEstados();actividad();});
+ if(accD&&accD[id])return abrirReporte(LYSI,"vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
+  verReporte('<template data-tabs></template><div data-inicio="vd0"></div><article class="apartado" id="vd0"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header></article>',"Informe de velocidades · Descargos",false);actividad();});
+ return Promise.reject(new Error("mail"));}
+(function(){var fm=document.querySelector('[data-caja="velocidades"]');if(!fm)return;
+ puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"));})();
+// Tarjeta del inicio: aparece cuando hay una caja publicada; muestra la última semana cargada.
+function pintarVel(){var hay=!!(LYSI.cajas&&LYSI.cajas.velocidades),inf=(LYSI.info||{}).velocidades,pr=$("pronto-velocidades"),fmv=$("fm-velocidades");if(!pr||!fmv)return;
+ fmv.hidden=!hay;pr.hidden=hay;pr.textContent=CARGADO?"En preparación":(FALLO?"Sin cargar":"Cargando…");
+ periodo("velocidades",hay&&inf&&inf.ultima?"Última semana: "+velDM(inf.ultima)+" al "+velDMY(velHasta(inf.ultima)):"");}
+// Fila del tablero de estado: semanas cargadas por mes (por el lunes de cada semana).
+function velEstadoFila(nom,act,ant){var inf=(LYSI.info||{}).velocidades,hay=!!(LYSI.cajas&&LYSI.cajas.velocidades&&inf);
+ function celda(c){return'<td><span class="estc '+c[0]+'">'+esc(c[1])+"</span>"+(c[2]?"<small>"+esc(c[2])+"</small>":"")+"</td>";}
+ function lunes(i){var yy=Math.floor((i-1)/12),mm=i-yy*12,hoy=new Date(),out=[],d=new Date(yy,mm-1,1);while(d.getDay()!==1)d.setDate(d.getDate()+1);
+  for(;d.getMonth()===mm-1;d.setDate(d.getDate()+7)){var fin=new Date(d);fin.setDate(fin.getDate()+7);if(fin<=hoy)out.push(d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2));}return out;}
+ function e(i){if(!hay)return["prep","En preparación",""];var ls=lunes(i),ok=ls.filter(function(s){return inf.semanas.indexOf(s)>=0;}).length;
+  if(!ls.length)return["curso","En curso","La primera semana cierra el domingo"];if(ok===ls.length)return["ok",ok+(ok===1?" semana":" semanas"),i===act?"Al día":""];
+  return[ok?"curso":"pend",ok+" de "+ls.length+" semanas",ok?"Faltan "+(ls.length-ok):"Falta cargarlas"];}
+ return'<tr><th scope="row">Informe de velocidades<small>Semanal</small></th>'+celda(e(ant))+celda(e(act))+"</tr>";}
+// ── Administración: subir un export a mano y publicar solo Velocidades ──
+function velBase(){var c=LYSI.cajas&&LYSI.cajas.vel_base,kb=ADM&&ADM.velocidades&&ADM.velocidades.kb;if(!c||!kb)return Promise.resolve({v:1,semanas:{}});return abrir(c,b64(kb)).then(function(t){return JSON.parse(t);});}
+function pintarVelAdm(){var el=$("vel-arch-e"),f=VELA.arch,inf=(LYSI.info||{}).velocidades,hay=!!(LYSI.cajas&&LYSI.cajas.velocidades);if(!el)return;
+ el.textContent=f?f.n+" ("+num(f.b.length*0.75/1024)+" KB)":"Sin cargar";el.className="e"+(f?" si":"");
+ $("vel-control").disabled=!f;$("vel-publicar").disabled=!(VELA.res&&VELA.res.ok);
+ $("vel-nota").textContent=hay&&inf?"Publicado: "+inf.semanas.length+(inf.semanas.length===1?" semana":" semanas")+", "+num(inf.eventos)+" eventos; última, la del "+velDM(inf.ultima)+". Los lunes la carga la hace Claude sola; acá se sube un export a mano. Lo cargado no se pisa: solo se suman eventos nuevos.":"Todavía no hay nada publicado. Para la primera carga hacen falta la contraseña del Informe (abajo), al menos un mail con permiso de control y la conexión al repositorio privado de las acciones.";}
+if($("vel-arch")){$("vel-arch").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;leer(f).then(function(x){VELA.arch=x;VELA.res=null;$("vel-res").hidden=true;$("vel-estado").innerHTML="";pintarVelAdm();});});
+ $("vel-sem").addEventListener("change",function(){VELA.res=null;pintarVelAdm();});
+ $("vel-control").addEventListener("click",function(){procesarVel();});
+ $("vel-publicar").addEventListener("click",function(){publicarVel();});}
+function procesarVel(){var el=$("vel-estado"),sem=$("vel-sem").value;VELA.res=null;pintarVelAdm();
+ if(sem&&new Date(sem+"T12:00:00").getDay()!==1){estado(el,"La semana tiene que ser un lunes.","err");return;}
+ $("vel-control").disabled=true;estado(el,"Preparando el motor de cálculo… la primera vez tarda unos segundos.");
+ cargarPyodide().then(function(p){estado(el,"Abriendo lo publicado…");return velBase().then(function(base){estado(el,"Controlando el archivo…");return new Promise(function(ok){setTimeout(ok,60);}).then(function(){
+    p.runPython("import shutil,os\nshutil.rmtree('/vel',ignore_errors=True)\nos.makedirs('/vel')");
+    p.FS.writeFile("/vel/base.json",JSON.stringify(base));p.FS.writeFile("/vel/entrada.xlsx",b64(VELA.arch.b));
+    p.globals.set("VEL_ARGS",p.toPy([sem,VELA.arch.n,JSON.stringify((ADM.velocidades||{}).parametros||null)]));
+    return JSON.parse(p.runPython(PY_VEL));});});})
+  .then(function(r){VELA.res=r;$("vel-res").textContent=r.texto.join("\n");$("vel-res").hidden=false;pintarVelAdm();
+    if(r.ok)estado(el,r.nuevos+" eventos nuevos para publicar. Revisá el control y tocá «Publicar la semana».","ok");
+    else estado(el,r.confirmar?"El archivo no tiene eventos: no hay nada para cargar.":"No se carga: revisá el control.","err");})
+  .catch(function(err){pintarVelAdm();var m=String(err&&err.message||err);
+   estado(el,m.indexOf("sin conexión")>=0||m.indexOf("fetch")>=0||m.indexOf("Failed")>=0?"No se pudo descargar el motor de cálculo. Revisá la conexión a internet y probá de nuevo.":"No se pudo procesar: "+esc(m.slice(-600)),"err");});}
+// Sella las cajas de Velocidades con maestras nuevas y arma los accesos. vistaTxt/descTxt: contenido nuevo, o null para re-sellar lo publicado.
+function velSellar(cv,vistaTxt,descTxt){var u=ADM.usuarios||{},ks=Object.keys(u),ctrl=ks.filter(function(m){return(u[m]||[]).indexOf("velocidades_control")>=0;}),des=ks.filter(function(m){return(u[m]||[]).indexOf("velocidades_descargos")>=0;});
+ if(!ctrl.length)return Promise.reject(new Error("ningún mail tiene permiso de control del Informe de velocidades: nadie podría entrar"));
+ var M1=a64(azar(64)),M2=a64(azar(64)),out={cajas:{},accesos:{velocidades:{},vel_descargos:{}},maestras:{velocidades:M1,vel_descargos:M2}};
+ function txt(id,t){if(t!=null)return Promise.resolve(t);var c=LYSI.cajas&&LYSI.cajas[id],k=maestraActual(id);if(!c||!k)return Promise.reject(new Error("no se puede abrir lo publicado del Informe de velocidades con las llaves guardadas"));return abrir(c,k);}
+ function envolver(ms,M,dest){return ms.reduce(function(pr,m){return pr.then(function(){return cifrar(M,mailPlano(m)+"\n"+cv).then(function(c){dest[idMail(m)]=c;});});},Promise.resolve());}
+ return txt("velocidades",vistaTxt).then(function(t){return cifrar(t,b64(M1),true);}).then(function(c){out.cajas.velocidades=c;return txt("vel_descargos",descTxt);}).then(function(t){return cifrar(t,b64(M2));}).then(function(c){out.cajas.vel_descargos=c;
+  return envolver(ctrl,M1,out.accesos.velocidades);}).then(function(){return envolver(des,M2,out.accesos.vel_descargos);}).then(function(){return out;});}
+function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.trim(),g=gh(),con=ADM.acciones;
+ if(!r||!r.ok)return;
+ if(SUCIO){estado(el,"Hay cambios sin publicar arriba (mes, mails o contraseñas). Publicalos primero con «Publicar», y después publicá la semana.","err");return;}
+ if(!g){estado(el,"Para publicar la semana hace falta el sitio conectado (sección «Dónde se publica»).","err");return;}
+ if(!conMails()){estado(el,"El Informe de velocidades necesita mails habilitados: agregá al menos uno con permiso de control.","err");return;}
+ if(!(con&&con.o&&con.r&&con.t)){estado(el,"Falta la conexión al repositorio privado (sección «Dónde se guardan las acciones»): ahí se guardan el control y los descargos.","err");return;}
+ if(!cv){estado(el,"Falta la contraseña del Informe de velocidades (sección Publicá).","err");$("cl-vel").focus();return;}
+ var fz=fuerza(cv);if(!fz.ok){estado(el,"La contraseña del Informe de velocidades no sirve: "+esc(fz.motivo),"err");$("cl-vel").focus();return;}
+ if([ADM.claves.admin,ADM.claves.combustible,ADM.claves.gastos].indexOf(cv)>=0){estado(el,"La contraseña del Informe de velocidades tiene que ser distinta de las demás.","err");return;}
+ $("vel-publicar").disabled=true;estado(el,"Cifrando…");
+ var v=ADM.velocidades=ADM.velocidades||{};["kb","kc","kd"].forEach(function(k){if(!v[k])v[k]=a64(azar(64));});
+ var gen=new Date(),generado=("0"+gen.getDate()).slice(-2)+"/"+("0"+(gen.getMonth()+1)).slice(-2)+"/"+gen.getFullYear()+" "+("0"+gen.getHours()).slice(-2)+":"+("0"+gen.getMinutes()).slice(-2);
+ var vista=r.vista;vista.conexion={o:con.o,r:con.r,t:con.t,kc:v.kc,kd:v.kd};vista.generado=generado;
+ var desc={v:1,conexion:{o:con.o,r:con.r,t:con.t,kd:v.kd},generado:generado},VS=null;
+ cifrar(r.base,b64(v.kb),true).then(function(cb){return velSellar(cv,JSON.stringify(vista),JSON.stringify(desc)).then(function(vs){VS=vs;VS.cajas.vel_base=cb;});})
+  .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(JSON.stringify(ADM),ADM.claves.admin);})
+  .then(function(c2){var nuevo={},k;for(k in LYSI)nuevo[k]=LYSI[k];nuevo.v=3;nuevo.cajas={};for(k in (LYSI.cajas||{}))nuevo.cajas[k]=LYSI.cajas[k];for(k in VS.cajas)nuevo.cajas[k]=VS.cajas[k];
+    nuevo.accesos={};for(k in (LYSI.accesos||{}))nuevo.accesos[k]=LYSI.accesos[k];nuevo.accesos.velocidades=VS.accesos.velocidades;nuevo.accesos.vel_descargos=VS.accesos.vel_descargos;
+    nuevo.admin=c2;nuevo.info={};for(k in (LYSI.info||{}))nuevo.info[k]=LYSI.info[k];nuevo.info.velocidades={semanas:r.semanas,ultima:r.semanas[r.semanas.length-1],generado:generado,eventos:r.eventos};
+    estado(el,"Subiendo al sitio…");return subirArchivo(g,g.p||"datos.json",JSON.stringify(nuevo),"Velocidades "+generado+": "+r.nuevos+" eventos nuevos").then(function(){LYSI=nuevo;window.LYSI=nuevo;});})
+  .then(function(){VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;pintarInfo();pintarGastos();pintarVelAdm();estado(el,"Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link.","ok");})
+  .catch(function(e){pintarVelAdm();estado(el,"No se pudo publicar: "+esc(String(e&&e.message==="clave"?"una llave guardada no abre lo publicado":(e&&e.message||e))),"err");});}
+window.__lysi.vel=function(){return VEL;};
+"""
