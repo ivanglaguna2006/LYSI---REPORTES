@@ -1221,7 +1221,7 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
      if(quedan.length)nuevo.info.gastos_orig=quedan;else delete nuevo.info.gastos_orig;if(!Object.keys(ORIG).length)ORIG=null;
      AVISO=" Aviso: los Excel originales del Informe de mantenimiento ("+sin.join(", ")+") no se pudieron abrir con la contraseña guardada y quedaron fuera; para volver a ofrecerlos hay que cargarlos de nuevo con cargar_gastos.py.";}
     if(conMails())nuevo.accesos=acc;if(LYSI.remoto)nuevo.remoto=LYSI.remoto;var g=gh();
-    function hecho(txt){LYSI=nuevo;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);$("publicar").disabled=false;$("copia").disabled=false;estado(el,txt);}
+    function hecho(txt){LYSI=nuevo;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);pintarVelAdm();$("publicar").disabled=false;$("copia").disabled=false;estado(el,txt+(VS&&VS.rota?" Cambió la contraseña del Informe de velocidades: bajá la llave de carga nueva (sección Informe de velocidades).":""));}
     if(g){estado(el,"Subiendo al sitio…");return subirGitHub(g,nuevo,ORIG).then(function(){hecho("Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+AVISO);});}
     return guardarArchivo(archivoCompleto(nuevo)).then(function(como){
      hecho((como==="guardado"?"Publicado y guardado.":"Publicado. El archivo nuevo quedó en Descargas como LYSI_Reportes.html.")+" Reemplazá con ese archivo el que abren todos; el anterior queda desactualizado."+AVISO);});});});})

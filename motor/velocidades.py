@@ -450,8 +450,19 @@ def vista(base, p=None):
     return {"v": 1, "parametros": p, "semanas": sem}
 
 
-def sellar(nuevo, adm, base, P, generado):
-    """Cifra las tres cajas de velocidades y arma sus accesos. P es motor.portal. Rota las dos maestras."""
+def _maestra(adm, caja, rotar, P):
+    """Maestra de una caja: la vigente, o una nueva si se pide rotar o todavía no hay."""
+    import base64 as _b64
+    actual = (adm.get("maestras") or {}).get(caja)
+    if actual and not rotar:
+        return _b64.b64decode(actual)
+    return P.maestra(adm, caja)
+
+
+def sellar(nuevo, adm, base, P, generado, rotar=False):
+    """Cifra las tres cajas de velocidades y arma sus accesos. P es motor.portal.
+    Las maestras de Velocidades rotan solo cuando cambia la contraseña del informe (rotar=True): es lo que
+    hay que hacer para dar de baja a alguien, y así la llave de carga de los lunes sigue sirviendo entre bajas."""
     import base64 as _b64, json as _json, os as _os
     pw = (adm.get("claves") or {}).get(CAJA)
     if not pw:
@@ -474,14 +485,14 @@ def sellar(nuevo, adm, base, P, generado):
     # base completa
     nuevo["cajas"][CAJA_BASE] = P.cifrar(_json.dumps(base, ensure_ascii=False, separators=(",", ":")), _b64.b64decode(vel["kb"]), True)
     # vista para Control / Administración
-    k1 = P.maestra(adm, CAJA)
+    k1 = _maestra(adm, CAJA, rotar, P)
     carga = vista(base, vel.get("parametros"))
     carga["conexion"] = {"o": con["o"], "r": con["r"], "t": con["t"], "kc": vel["kc"], "kd": vel["kd"]}
     carga["generado"] = generado
     nuevo["cajas"][CAJA] = P.cifrar(_json.dumps(carga, ensure_ascii=False, separators=(",", ":")), k1, True)
     nuevo["accesos"][CAJA] = {P.id_mail(m): P.cifrar(adm["maestras"][CAJA], P.mail_plano(m) + "\n" + pw) for m in ctrl}
     # conexión para Descargos
-    k2 = P.maestra(adm, CAJA_DESC)
+    k2 = _maestra(adm, CAJA_DESC, rotar, P)
     nuevo["cajas"][CAJA_DESC] = P.cifrar(_json.dumps({"v": 1, "conexion": {"o": con["o"], "r": con["r"], "t": con["t"], "kd": vel["kd"]}, "generado": generado}), k2)
     nuevo["accesos"][CAJA_DESC] = {P.id_mail(m): P.cifrar(adm["maestras"][CAJA_DESC], P.mail_plano(m) + "\n" + pw) for m in desc}
     nuevo["v"] = 3
@@ -498,3 +509,56 @@ def abrir_base(datos, adm, P):
     if not c or not kb:
         return base_vacia()
     return _json.loads(P.descifrar(c, _b64.b64decode(kb)))
+
+
+# ── Llave de carga: lo mínimo para sumar semanas sin la contraseña de administración ─────────────────
+# {"v":1, "kb": clave de la base, "mv": maestra de la caja «velocidades"}. No abre Combustible, Mantenimiento,
+# Descargos ni Administración, y no puede cambiar quién entra: re-cifra la vista con la misma maestra y deja los
+# accesos como están. Vive en la PC de Ivo (Escritorio\LYSI\VELOCIDADES); deja de servir cuando cambia la
+# contraseña del informe (rota la maestra) y entonces se baja una nueva desde Administración.
+
+LLAVE_ARCHIVO = "llave-carga-velocidades.txt"
+
+
+def llave_carga(adm):
+    import base64 as _b64, json as _json
+    kb = (adm.get(CAJA) or {}).get("kb")
+    mv = (adm.get("maestras") or {}).get(CAJA)
+    if not kb or not mv:
+        raise ValueError("todavía no hay nada publicado del Informe de velocidades")
+    return "LYSI-VELOCIDADES-CARGA:" + _b64.b64encode(_json.dumps({"v": 1, "kb": kb, "mv": mv}).encode()).decode()
+
+
+def leer_llave(texto):
+    import base64 as _b64, json as _json
+    t = (texto or "").strip()
+    if not t.startswith("LYSI-VELOCIDADES-CARGA:"):
+        raise ValueError("no es una llave de carga del Informe de velocidades")
+    d = _json.loads(_b64.b64decode(t.split(":", 1)[1]))
+    return {"kb": _b64.b64decode(d["kb"]), "mv": _b64.b64decode(d["mv"])}
+
+
+def base_con_llave(datos, llave, P):
+    import json as _json
+    c = (datos.get("cajas") or {}).get(CAJA_BASE)
+    if not c:
+        return base_vacia()
+    return _json.loads(P.descifrar(c, llave["kb"]))
+
+
+def sellar_con_llave(nuevo, datos, llave, base, P, generado):
+    """Suma lo cargado sin tocar accesos ni Administración: re-cifra la base y la vista con las llaves vigentes."""
+    import json as _json
+    try:
+        actual = _json.loads(P.descifrar(datos["cajas"][CAJA], llave["mv"]))
+    except (KeyError, ValueError):
+        raise ValueError("la llave de carga no abre lo publicado: probablemente cambió la contraseña del Informe de "
+                         "velocidades. Bajá la llave nueva desde Administración (sección Informe de velocidades)")
+    nuevo["cajas"][CAJA_BASE] = P.cifrar(_json.dumps(base, ensure_ascii=False, separators=(",", ":")), llave["kb"], True)
+    carga = vista(base, actual.get("parametros"))
+    carga["conexion"] = actual.get("conexion")
+    carga["generado"] = generado
+    nuevo["cajas"][CAJA] = P.cifrar(_json.dumps(carga, ensure_ascii=False, separators=(",", ":")), llave["mv"], True)
+    sems = sorted(base["semanas"])
+    nuevo.setdefault("info", {})["velocidades"] = {"semanas": sems, "ultima": sems[-1] if sems else None, "generado": generado,
+                                                    "eventos": sum(len(s["eventos"]) for s in base["semanas"].values())}

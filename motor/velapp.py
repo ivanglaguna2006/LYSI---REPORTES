@@ -41,7 +41,8 @@ HTML_ADM = r"""<section id="vel-adm"><h2>Informe de velocidades</h2>
 <p class="nota" id="vel-nota"></p>
 <div class="slot"><div class="q">Detalle de Infracciones de Filarus<small>DetInfracciones-AAAA-MM-DD-ADMIN.xlsx · una semana, de lunes a domingo, toda la flota</small></div><div class="e" id="vel-arch-e">Sin cargar</div><input type="file" accept=".xlsx" id="vel-arch" aria-label="Export de Detalle de Infracciones"><span></span></div>
 <div class="fila"><label for="vel-sem">Semana (lunes)</label><input type="date" id="vel-sem" autocomplete="off"><span class="nota" style="margin:0">Con la semana cargada, un evento de otra fecha corta la carga. Dejala vacía para cargar historia (se reparte por semana).</span></div>
-<div class="fila"><button type="button" class="btn pri" id="vel-control" disabled>Controlar</button><button type="button" class="btn" id="vel-publicar" disabled>Publicar la semana</button></div>
+<div class="fila"><button type="button" class="btn pri" id="vel-control" disabled>Controlar</button><button type="button" class="btn" id="vel-publicar" disabled>Publicar la semana</button><button type="button" class="btn" id="vel-llave" disabled>Bajar la llave de carga</button></div>
+<p class="nota" id="vel-llave-nota">La llave de carga es lo que usa Claude los lunes para sumar la semana sin la contraseña de administración. Solo sirve para Velocidades. Si cambiás la contraseña del informe, bajá la nueva: queda en Descargas y la carga de los lunes la toma sola.</p>
 <div id="vel-estado" role="status"></div><pre id="vel-res" hidden style="white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:12px 14px;max-height:420px;overflow:auto"></pre></section>
 """
 
@@ -158,9 +159,13 @@ function velEstadoFila(nom,act,ant){var inf=(LYSI.info||{}).velocidades,hay=!!(L
 function velBase(){var c=LYSI.cajas&&LYSI.cajas.vel_base,kb=ADM&&ADM.velocidades&&ADM.velocidades.kb;if(!c||!kb)return Promise.resolve({v:1,semanas:{}});return abrir(c,b64(kb)).then(function(t){return JSON.parse(t);});}
 function pintarVelAdm(){var el=$("vel-arch-e"),f=VELA.arch,inf=(LYSI.info||{}).velocidades,hay=!!(LYSI.cajas&&LYSI.cajas.velocidades);if(!el)return;
  el.textContent=f?f.n+" ("+num(f.b.length*0.75/1024)+" KB)":"Sin cargar";el.className="e"+(f?" si":"");
- $("vel-control").disabled=!f;$("vel-publicar").disabled=!(VELA.res&&VELA.res.ok);
+ $("vel-control").disabled=!f;$("vel-publicar").disabled=!(VELA.res&&VELA.res.ok);$("vel-llave").disabled=SUCIO||!velLlave();
  $("vel-nota").textContent=hay&&inf?"Publicado: "+inf.semanas.length+(inf.semanas.length===1?" semana":" semanas")+", "+num(inf.eventos)+" eventos; última, la del "+velDM(inf.ultima)+". Los lunes la carga la hace Claude sola; acá se sube un export a mano. Lo cargado no se pisa: solo se suman eventos nuevos.":"Todavía no hay nada publicado. Para la primera carga hacen falta la contraseña del Informe (abajo), al menos un mail con permiso de control y la conexión al repositorio privado de las acciones.";}
-if($("vel-arch")){$("vel-arch").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;leer(f).then(function(x){VELA.arch=x;VELA.res=null;$("vel-res").hidden=true;$("vel-estado").innerHTML="";pintarVelAdm();});});
+function velLlave(){var v=ADM&&ADM.velocidades,m=ADM&&ADM.maestras&&ADM.maestras.velocidades;if(!v||!v.kb||!m||!(LYSI.cajas&&LYSI.cajas.velocidades))return null;
+ return"LYSI-VELOCIDADES-CARGA:"+btoa(JSON.stringify({v:1,kb:v.kb,mv:m}))+"\n";}
+function bajarLlave(){var t=velLlave(),el=$("vel-estado");if(!t)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download="llave-carga-velocidades.txt";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+ estado(el,"Llave bajada a Descargas como llave-carga-velocidades.txt. La carga de los lunes la toma de ahí.","ok");}
+if($("vel-arch")){$("vel-llave").addEventListener("click",bajarLlave);$("vel-arch").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;leer(f).then(function(x){VELA.arch=x;VELA.res=null;$("vel-res").hidden=true;$("vel-estado").innerHTML="";pintarVelAdm();});});
  $("vel-sem").addEventListener("change",function(){VELA.res=null;pintarVelAdm();});
  $("vel-control").addEventListener("click",function(){procesarVel();});
  $("vel-publicar").addEventListener("click",function(){publicarVel();});}
@@ -180,7 +185,9 @@ function procesarVel(){var el=$("vel-estado"),sem=$("vel-sem").value;VELA.res=nu
 // Sella las cajas de Velocidades con maestras nuevas y arma los accesos. vistaTxt/descTxt: contenido nuevo, o null para re-sellar lo publicado.
 function velSellar(cv,vistaTxt,descTxt){var u=ADM.usuarios||{},ks=Object.keys(u),ctrl=ks.filter(function(m){return(u[m]||[]).indexOf("velocidades_control")>=0;}),des=ks.filter(function(m){return(u[m]||[]).indexOf("velocidades_descargos")>=0;});
  if(!ctrl.length)return Promise.reject(new Error("ningún mail tiene permiso de control del Informe de velocidades: nadie podría entrar"));
- var M1=a64(azar(64)),M2=a64(azar(64)),out={cajas:{},accesos:{velocidades:{},vel_descargos:{}},maestras:{velocidades:M1,vel_descargos:M2}};
+ // las maestras de Velocidades rotan solo cuando cambia la contraseña del informe (así se da de baja a alguien);
+ // mientras tanto la llave de carga de los lunes sigue sirviendo
+ var mm=ADM.maestras||{},igual=cv===ADM.claves.velocidades,M1=(igual&&mm.velocidades)||a64(azar(64)),M2=(igual&&mm.vel_descargos)||a64(azar(64)),out={cajas:{},accesos:{velocidades:{},vel_descargos:{}},maestras:{velocidades:M1,vel_descargos:M2},rota:!(igual&&mm.velocidades)};
  function txt(id,t){if(t!=null)return Promise.resolve(t);var c=LYSI.cajas&&LYSI.cajas[id],k=maestraActual(id);if(!c||!k)return Promise.reject(new Error("no se puede abrir lo publicado del Informe de velocidades con las llaves guardadas"));return abrir(c,k);}
  function envolver(ms,M,dest){return ms.reduce(function(pr,m){return pr.then(function(){return cifrar(M,mailPlano(m)+"\n"+cv).then(function(c){dest[idMail(m)]=c;});});},Promise.resolve());}
  return txt("velocidades",vistaTxt).then(function(t){return cifrar(t,b64(M1),true);}).then(function(c){out.cajas.velocidades=c;return txt("vel_descargos",descTxt);}).then(function(t){return cifrar(t,b64(M2));}).then(function(c){out.cajas.vel_descargos=c;
@@ -205,7 +212,7 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
     nuevo.accesos={};for(k in (LYSI.accesos||{}))nuevo.accesos[k]=LYSI.accesos[k];nuevo.accesos.velocidades=VS.accesos.velocidades;nuevo.accesos.vel_descargos=VS.accesos.vel_descargos;
     nuevo.admin=c2;nuevo.info={};for(k in (LYSI.info||{}))nuevo.info[k]=LYSI.info[k];nuevo.info.velocidades={semanas:r.semanas,ultima:r.semanas[r.semanas.length-1],generado:generado,eventos:r.eventos};
     estado(el,"Subiendo al sitio…");return subirArchivo(g,g.p||"datos.json",JSON.stringify(nuevo),"Velocidades "+generado+": "+r.nuevos+" eventos nuevos").then(function(){LYSI=nuevo;window.LYSI=nuevo;});})
-  .then(function(){VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;pintarInfo();pintarGastos();pintarVelAdm();estado(el,"Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link.","ok");})
+  .then(function(){VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;pintarInfo();pintarGastos();pintarVelAdm();estado(el,"Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+(VS.rota?" Como cambió la contraseña del informe, bajá la llave de carga nueva.":""),"ok");})
   .catch(function(e){pintarVelAdm();estado(el,"No se pudo publicar: "+esc(String(e&&e.message==="clave"?"una llave guardada no abre lo publicado":(e&&e.message||e))),"err");});}
 window.__lysi.vel=function(){return VEL;};
 """
