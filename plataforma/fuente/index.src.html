@@ -92,6 +92,8 @@ label{display:block;font-weight:500;margin:0 0 6px}
 .peq{font-size:13px;color:var(--tx2)}
 .guardar{border:0;border-radius:6px;background:var(--lima);font-weight:600;padding:7px 14px;cursor:pointer}
 .guardar:disabled{background:var(--ln);color:var(--tx2);cursor:default}
+.tabla td:last-child{min-width:120px}
+.tabla td:last-child .est{display:block;margin-top:6px;font-size:13px}
 .est{font-size:14px;color:var(--lima2)}
 .est.mal{color:var(--mal)}
 .movs{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--ln);border-radius:14px}
@@ -99,6 +101,9 @@ label{display:block;font-weight:500;margin:0 0 6px}
 .movs li:last-child{border-bottom:0}
 .movs time{color:var(--tx2);min-width:130px}
 
+/*CAMION_CSS*/
+.lc-mini{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 0;color:var(--tx2)}
+.lc-mini .lc-camion{width:min(150px,45vw)}
 @media (max-width:700px){
   .razon{display:none}
   .quien small{display:none}
@@ -163,6 +168,8 @@ label{display:block;font-weight:500;margin:0 0 6px}
   <nav class="hojas" role="tablist" aria-label="Áreas" id="hojas"></nav>
   <section id="panel" role="tabpanel"></section>
 </main>
+
+<!--CAMION-->
 
 <script>/*SUPABASE_UMD*/</script>
 <script>
@@ -263,6 +270,27 @@ function ver(vista) {
 }
 
 /* =====================================================================
+   Pantalla de carga: la cisterna (motor/camion.py, la misma que usa Reportes).
+   Aparece si la espera pasa de un instante, para que no parpadee en cargas rápidas.
+   ===================================================================== */
+let cargaT = null;
+function mostrarCarga(texto, demora = 200) {
+  clearTimeout(cargaT); $("carga-txt").textContent = texto;
+  cargaT = setTimeout(() => { $("carga").hidden = false; }, demora);
+}
+function ocultarCarga() { clearTimeout(cargaT); $("carga").hidden = true; }
+const dibujo = () => $("carga").querySelector("svg").outerHTML;
+const camionChico = t => `<div class="lc-mini">${dibujo()}<p>${esc(t)}</p></div>`;
+const camionLinea = t => `<span class="lc-linea">${dibujo()}<span>${esc(t)}</span></span>`;
+/* al volver con "atrás" el navegador puede mostrar la página tal como quedó: sin la carga encima */
+addEventListener("pageshow", e => {
+  if (!e.persisted) return;
+  ocultarCarga();
+  document.querySelectorAll("[data-a=informe]").forEach(b => { b.disabled = false; });
+  document.querySelectorAll(".pie .est").forEach(x => { x.textContent = ""; });
+});
+
+/* =====================================================================
    Entrada
    ===================================================================== */
 function mostrarError(t) { const e = $("e-entrada"); e.textContent = t; e.hidden = !t; }
@@ -286,9 +314,11 @@ $("f-entrada").addEventListener("submit", async ev => {
     return mostrarError("Completá el mail y la contraseña.");
   }
   const b = $("b-entrar"); b.disabled = true;
+  mostrarCarga("Entrando…");
   try {
     const { error } = await sb.auth.signInWithPassword({ email: mail, password: clave });
     if (error) {
+      ocultarCarga();
       const m = (error.message || "").toLowerCase();
       if (m.includes("invalid login")) mostrarError("El mail o la contraseña no son correctos.");
       else if (m.includes("not confirmed")) mostrarError("Tu mail todavía no está confirmado. Pedile al administrador que lo confirme.");
@@ -300,7 +330,7 @@ $("f-entrada").addEventListener("submit", async ev => {
     await cargarTodo();
   } catch (e) {
     mostrarError("No se pudo conectar con la plataforma. Revisá tu conexión y probá de nuevo.");
-  } finally { b.disabled = false; }
+  } finally { b.disabled = false; ocultarCarga(); }
 });
 
 async function salir(motivo) {
@@ -409,7 +439,7 @@ function pintarHoja() {
    ===================================================================== */
 async function pintarAdmin() {
   const panel = $("panel");
-  panel.innerHTML = `<p class="aviso">Cargando usuarios…</p>`;
+  panel.innerHTML = camionChico("Cargando usuarios…");
   const [u, p, m] = await Promise.all([
     sb.from("usuarios").select("id, mail, nombre, legajo, activo, es_admin").order("mail"),
     sb.from("permisos").select("usuario_id, area_id, seccion, nivel"),
@@ -462,7 +492,7 @@ document.addEventListener("change", ev => {
 
 async function guardarUsuario(tr) {
   const uid = tr.dataset.uid, b = tr.querySelector(".guardar"), est = tr.querySelector(".est");
-  b.disabled = true; est.className = "est"; est.textContent = "Guardando…";
+  b.disabled = true; est.className = "est"; est.innerHTML = camionLinea("Guardando…");
   try {
     const nombre = tr.querySelector("[data-c=nombre]").value.trim() || null;
     const activoEl = tr.querySelector("[data-c=activo]");
@@ -491,10 +521,11 @@ async function guardarUsuario(tr) {
    Clicks y teclado
    ===================================================================== */
 document.addEventListener("click", ev => {
-  const t = ev.target.closest("[data-a], [data-hoja]");
+  const t = ev.target.closest("[data-a], [data-hoja], a.ir[href*='herr=']");
   if (!t) return;
   if (t.dataset.hoja) { S.hoja = t.dataset.hoja; pintarHoja(); return; }
   const a = t.dataset.a;
+  if (t.matches && t.matches("a.ir[href*='herr=']")) mostrarCarga("Abriendo la herramienta…", 0);
   if (a === "salir") salir();
   if (a === "informe") abrirInforme(t);
   if (a === "guardarUsuario") guardarUsuario(t.closest("tr"));
@@ -510,16 +541,19 @@ $("hojas").addEventListener("keydown", ev => {
    Viaja a la app de Reportes por sessionStorage (misma pestaña, mismo sitio) y Reportes la borra al leerla. */
 async function abrirInforme(b) {
   const rep = b.dataset.r, est = b.parentNode.querySelector(".est");
-  b.disabled = true; if (est) { est.className = "est"; est.textContent = "Abriendo…"; }
+  const nombre = rep === "gastos" ? "Informe de mantenimiento" : "Informe de combustible";
+  b.disabled = true; if (est) { est.className = "est"; est.textContent = ""; }
+  mostrarCarga(`Abriendo el ${nombre}…`, 0);
   try {
     const { data, error } = await sb.from("llaves_reportes").select("mail, clave").eq("reporte", rep);
     if (error) throw error;
     const k = (data || [])[0];
-    if (!k) { if (est) { est.className = "est mal"; est.textContent = "Este informe todavía no está conectado. Avisale al administrador."; } b.disabled = false; return; }
+    if (!k) { ocultarCarga(); if (est) { est.className = "est mal"; est.textContent = "Este informe todavía no está conectado. Avisale al administrador."; } b.disabled = false; return; }
     marcarUso();
     pestaña.setItem("lysi_puente", JSON.stringify({ r: rep, m: k.mail, c: k.clave, t: Date.now() }));
     location.href = REPORTES_URL + "?desde=plataforma";
   } catch (e) {
+    ocultarCarga();
     if (est) { est.className = "est mal"; est.textContent = "No se pudo abrir. Probá de nuevo."; }
     b.disabled = false;
   }
@@ -534,7 +568,8 @@ async function abrirInforme(b) {
   try { ses = (await sb.auth.getSession()).data.session; } catch (e) {}
   if (ses) {
     if (Date.now() - usoGuardado() > MINUTOS_SIN_USO * 60000) return salir(`Se cerró la sesión por ${MINUTOS_SIN_USO} minutos sin uso. Volvé a entrar.`);
-    try { await cargarTodo(); return; } catch (e) { return salir(); }
+    mostrarCarga("Cargando tus áreas…");
+    try { await cargarTodo(); return; } catch (e) { return salir(); } finally { ocultarCarga(); }
   }
   $("mail").focus();
 })();
