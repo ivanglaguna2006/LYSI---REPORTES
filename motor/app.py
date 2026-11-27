@@ -590,7 +590,7 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-caja]"),function(f
 var INACTIVO=15*60*1000,ULT=0,TIM=null;
 function actividad(){ULT=Date.now();}
 function vencida(){return acceso.hidden&&ULT&&Date.now()-ULT>INACTIVO;}
-function expirar(){cerrarTodo();$("pie").textContent="La sesión se cerró por inactividad. Volvé a ingresar.";}
+function expirar(){cerrarTodo();$("pie").textContent="La sesión se cerró por inactividad. Volvé a ingresar.";volverPlat();}
 function vigilar(){if(TIM)return;TIM=setInterval(function(){if(vencida())expirar();},30000);
  // si la pestaña vuelve del fondo (o la computadora del reposo) se controla al instante
  document.addEventListener("visibilitychange",function(){if(!document.hidden&&vencida())expirar();});}
@@ -601,7 +601,7 @@ function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();ba
  // al cerrar no queda ninguna contraseña ni el token escritos en la página
  ["cl-comb","cl-gas","cl-adm","gh-t","ac-t","us-mail","gas-arch","herr-rem","herr-dec"].forEach(function(k){var x=$(k);if(x)try{x.value="";}catch(e){}});GAS=[];NUEVAS={};
  document.title=TITULO;window.scrollTo(0,0);var o=ORIGEN&&ORIGEN.querySelector(".entrar");ORIGEN=null;if(o)try{o.focus({preventScroll:true});}catch(e){}}
-$("salir").addEventListener("click",function(){if(!$("previa").hidden){volverAdm();return;}cerrarTodo();});
+$("salir").addEventListener("click",function(){if(!$("previa").hidden){volverAdm();return;}cerrarTodo();volverPlat();});
 window.addEventListener("resize",function(){medir();sombras();});
 
 // ───────────── Imprimir o guardar en PDF ─────────────
@@ -1209,7 +1209,7 @@ function abrirHerr(){actividad();acceso.hidden=true;app.hidden=true;adm.hidden=t
 function pintarHerr(){[["herr-rem-e",HERR.rem],["herr-dec-e",HERR.dec]].forEach(function(x){var el=$(x[0]),f=x[1];el.textContent=f?f.n+" ("+num(f.b.length*0.75/1024)+" KB)":"Sin cargar";el.className="e"+(f?" si":"");});
  $("herr-procesar").disabled=!(HERR.rem&&HERR.dec);$("herr-ver").disabled=!HERR.res;}
 $("abrir-renpre").addEventListener("click",abrirHerr);
-$("salir-herr").addEventListener("click",cerrarTodo);
+$("salir-herr").addEventListener("click",function(){cerrarTodo();volverPlat();});
 $("herr-otros").addEventListener("click",function(){terminarImp();menuImp(false);cerrarFicha();barraBus(false);app.hidden=true;$("herr-barra").hidden=true;cont.innerHTML="";$("tabs").innerHTML="";herr.hidden=false;document.title=TITULO;window.scrollTo(0,0);medir();});
 ["herr-rem","herr-dec"].forEach(function(id){$(id).addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;
  leer(f).then(function(x){if(id==="herr-rem")HERR.rem=x;else HERR.dec=x;HERR.res=null;$("herr-estado").innerHTML="";pintarHerr();});});});
@@ -1237,7 +1237,7 @@ function abrirNoct(){actividad();acceso.hidden=true;app.hidden=true;adm.hidden=t
 function pintarNoct(){var el=$("noct-arch-e"),f=NOCT.arch;el.textContent=f?f.n+" ("+num(f.b.length*0.75/1024)+" KB)":"Sin cargar";el.className="e"+(f?" si":"");
  $("noct-procesar").disabled=!NOCT.arch;$("noct-bajar").disabled=!NOCT.res;}
 $("abrir-nocturna").addEventListener("click",abrirNoct);
-$("salir-noct").addEventListener("click",cerrarTodo);
+$("salir-noct").addEventListener("click",function(){cerrarTodo();volverPlat();});
 $("noct-arch").addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;
  leer(f).then(function(x){NOCT.arch=x;NOCT.res=null;$("noct-estado").innerHTML="";pintarNoct();});});
 function procesarNoct(){var el=$("noct-estado");$("noct-procesar").disabled=true;NOCT.res=null;pintarNoct();estado(el,"Preparando el motor de cálculo… la primera vez tarda unos segundos.");
@@ -1254,6 +1254,34 @@ function procesarNoct(){var el=$("noct-estado");$("noct-procesar").disabled=true
 function bajarNoct(){var r=NOCT.res;if(!r)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([b64(r.b64)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=r.nombre;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);}
 $("noct-procesar").addEventListener("click",procesarNoct);$("noct-bajar").addEventListener("click",bajarNoct);
 window.__lysi.noct=NOCT;
+
+// ───────────── Llegada desde la Plataforma LYSI ─────────────
+// La plataforma (misma web, carpeta plataforma/) deja en sessionStorage, por un instante, qué informe abrir y con qué
+// acceso (lo lee de Supabase según los permisos de la persona). Acá se lee, se borra en el acto y se abre el informe
+// igual que si la persona hubiera escrito mail y contraseña. Con ?desde=plataforma, cerrar un informe o una herramienta
+// (o que se venza la sesión) vuelve a la plataforma, y el "atrás" del navegador también.
+var PLAT=/[?&]desde=plataforma(&|$)/.test(location.search);
+function volverPlat(){if(!PLAT)return;
+ try{var r=document.referrer&&new URL(document.referrer);if(r&&r.origin===location.origin&&r.pathname.indexOf("/plataforma/")>=0&&history.length>1){history.back();return;}}catch(e){}
+ location.replace("plataforma/");}
+if(PLAT){
+ // lo que se hace acá cuenta como uso en la plataforma (las dos se cierran a los 15 minutos sin uso)
+ var usoT=0;["click","keydown","scroll","touchstart"].forEach(function(ev){document.addEventListener(ev,function(){var t=Date.now();if(t-usoT>5000){usoT=t;try{sessionStorage.setItem("lysi_uso",String(t));}catch(e){}}},{passive:true});});
+ var PRaw=null,PP=null;try{PRaw=sessionStorage.getItem("lysi_puente");sessionStorage.removeItem("lysi_puente");}catch(e){}
+ try{PP=PRaw&&JSON.parse(PRaw);}catch(e){PP=null;}PRaw=null;
+ var PH=(location.search.match(/[?&]herr=(renpre|nocturna)(&|$)/)||[])[1];
+ if(PH==="renpre")abrirHerr();else if(PH==="nocturna")abrirNoct();
+ else if(PP&&(PP.r==="combustible"||PP.r==="gastos")&&typeof PP.c==="string"&&Date.now()-(+PP.t||0)<120000){
+  var Pfm=document.querySelector('[data-caja="'+PP.r+'"]'),Pin=$("pw-"+PP.r),Pml=$("ml-"+PP.r),Pms=$("msj-"+PP.r),Pb=Pfm&&Pfm.querySelector(".entrar");
+  if(Pfm&&Pin&&Pb){
+   var Pov=document.createElement("div");Pov.setAttribute("role","status");
+   Pov.style.cssText="position:fixed;inset:0;z-index:9999;background:var(--bg2,#F6F7F3);display:grid;place-items:center;font:500 18px var(--cu,sans-serif);color:var(--tx2,#5A6055)";
+   Pov.textContent="Abriendo el "+(Pfm.getAttribute("data-nombre")||"informe")+"…";document.body.appendChild(Pov);
+   Pin.value=PP.c;if(Pml)Pml.value=PP.m||"";PP=null;Pb.click();
+   var Pt0=Date.now(),Piv=setInterval(function(){var listo=acceso.hidden,fallo=!Pb.disabled&&Date.now()-Pt0>600;
+    if(!listo&&!fallo&&Date.now()-Pt0<60000)return;clearInterval(Piv);Pov.remove();Pin.value="";if(Pml)Pml.value="";
+    if(!listo&&Pms){Pms.style.color="";Pms.textContent="No se pudo abrir el informe desde la plataforma. Avisale al administrador del sistema.";}},200);}}
+}
 })();
 """
 

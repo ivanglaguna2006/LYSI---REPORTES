@@ -104,6 +104,16 @@ En «Consumo por unidad vs ideal» de cada mes hay una columna Acciones y en la 
 - Cambiar una contraseña o rotar la maestra no protege las versiones anteriores de `datos.json`, que quedan en el historial público del repositorio cifradas con las llaves de ese momento.
 - Pendientes: Pyodide en un Web Worker aislado con integridad (SRI) y CSP; token de GitHub fine-grained acotado a este repositorio; contraseña propia por persona (haría que quitar un mail alcance para dar de baja); eventualmente una capa de acceso externa (Cloudflare Access o repositorio privado) para tener bloqueo de intentos y auditoría.
 
+## Plataforma LYSI (carpeta `plataforma/`)
+
+La plataforma interna que une todas las áreas (diseño en el proyecto «LYSI app», documento «Plataforma LYSI — Diseño de integración»). Se publica en `…/LYSI---REPORTES/plataforma/`.
+
+- Login y permisos en **Supabase**: proyecto `plataforma-lysi` (ref `cbvxrgjzmsorhkbmbzmt`, São Paulo), organización LYSI. Claude lo maneja con el conector de Supabase (migraciones, consultas). Los scripts de la base están en `plataforma/supabase/` (001 base y permisos, 002 funciones fuera de la API, 003 llaves de informes), ya aplicados en ese orden.
+- `plataforma/index.html` es un solo archivo armado: `plataforma/fuente/index.src.html` + la librería supabase-js 2.119.2 + el logo. Para regenerarlo: `npm i @supabase/supabase-js@2.119.2` en una carpeta temporal y `python3 plataforma/fuente/construir.py <tmp>/node_modules/@supabase/supabase-js/dist/umd/supabase.js plataforma/fuente/logo_symbol.svg plataforma/index.html`. La clave que lleva es la publicable de Supabase (pública por diseño): la seguridad son las políticas de la base.
+- **Puente con Reportes**: la tarjeta de un informe pide a Supabase la fila de `llaves_reportes` (solo la devuelve a quien tiene permiso en Administración y control), la deja un instante en `sessionStorage["lysi_puente"]` y abre `../?desde=plataforma`. `index.html` (JS al final de `JS_UI` en `motor/app.py`) la lee, la borra y abre el informe como si la persona hubiera escrito mail y contraseña. Con `?desde=plataforma`, Cerrar, la expiración y el «atrás» vuelven a la plataforma; `?herr=renpre|nocturna` abre la herramienta. Sin ese parámetro la app funciona exactamente como antes.
+- `llaves_reportes` guarda, por informe, el mail de la plataforma (habilitado en «Quién puede entrar» con Combustible y Mantenimiento) y la contraseña del informe. **Si Ivo cambia la contraseña de un informe, hay que actualizar esa fila** (`update public.llaves_reportes set clave = '…', actualizada = now() where reporte = '…'` con el conector), sin escribirla en ningún archivo. Si se quita ese mail de «Quién puede entrar», la plataforma deja de abrir los informes.
+- Sesión de la plataforma: solo en la pestaña (`sessionStorage`), cierre a los 15 minutos sin uso, compartido con Reportes (`sessionStorage["lysi_uso"]`).
+
 ## Reglas
 
 - No inventar ni corregir datos: si el control muestra un error de archivo (export equivocado, fechas de otro mes), se lo informa a Ivo y no se publica.

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://cbvxrgjzmsorhkbmbzmt.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Plataforma LYSI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#1A1A1A;--lima:#94C337;--lima2:#4B7010;--lima0:#F1F7E4;--tx:#1A1A1A;--tx2:#5A6055;--ln:#DFE2D8;--bg:#fff;--bg2:#F6F7F3;--mal:#C62828;--mal0:#FDECEA;--ti:Jost,"Century Gothic","Avenir Next",Futura,sans-serif;--cu:Barlow,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:400 16px/1.5 var(--cu);color:var(--tx);background:var(--bg2);display:flex;flex-direction:column;min-height:100vh}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--ti);margin:0}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--lima2)}
+:focus-visible{outline:2px solid var(--lima2);outline-offset:2px}
+
+/* barra superior */
+.barra{background:#fff;border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:22px;padding:12px clamp(16px,6vw,88px)}
+.lgm{display:block;width:64px;height:62px;color:var(--ink)}
+.razon{font:400 14px/2.4 var(--ti);letter-spacing:.2em;text-transform:uppercase;padding-left:22px;border-left:1px solid var(--ln)}
+.der{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--tx2);font-size:15px;white-space:nowrap}
+.der svg{width:18px;height:18px}
+.quien{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.quien b{color:var(--ink);font-weight:600}
+.quien small{font-size:13px}
+
+/* cuerpo */
+.acc{width:100%;max-width:1348px;margin:0 auto;padding:clamp(28px,6vh,60px) 24px 40px;flex:1}
+.ceja{text-align:center;font:600 14px var(--ti);letter-spacing:.34em;text-transform:uppercase;color:var(--lima2);margin:0 0 10px}
+h1{text-align:center;font-size:clamp(34px,5vw,58px);font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.sub{text-align:center;font-size:clamp(17px,1.7vw,21px);color:var(--tx2);margin:14px 0 clamp(28px,5vh,48px)}
+
+/* tarjeta de entrada */
+.caja{max-width:440px;margin:0 auto;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:32px}
+label{display:block;font-weight:500;margin:0 0 6px}
+.campo{position:relative;margin-bottom:18px}
+.campo input{width:100%;height:52px;border:1px solid #8A8F84;border-radius:8px;padding:0 48px 0 18px;background:#fff}
+.campo input:focus{outline:none;border-color:var(--lima2);box-shadow:0 0 0 1px var(--lima2)}
+.ojo{position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--tx2);display:grid;place-items:center}
+.ojo svg{width:20px;height:20px}
+.pri{width:100%;height:52px;border:0;border-radius:8px;background:var(--lima);font-weight:600;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.pri:hover{background:#86B32E}
+.pri:disabled{opacity:.6;cursor:progress}
+.pri svg{width:18px;height:18px}
+.err{background:var(--mal0);color:var(--mal);border-radius:8px;padding:10px 14px;margin:0 0 16px;font-size:15px}
+.ok{background:var(--lima0);color:var(--lima2);border-radius:8px;padding:10px 14px;margin:0 0 16px;font-size:15px}
+.nota{color:var(--tx2);font-size:14px;margin:18px 0 0;text-align:center}
+.sec{border:1px solid var(--ln);background:#fff;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:500}
+.sec:hover{background:var(--bg2)}
+
+/* hojas (solapas por área) */
+.hojas{display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--ln);margin:0 0 30px;overflow-x:auto;scrollbar-width:none}
+.hl{font:600 13px var(--ti);letter-spacing:.2em;text-transform:uppercase;color:var(--tx2);padding:0 18px 14px 2px}
+.hojas button{border:0;background:none;padding:0 20px 13px;font-weight:600;font-size:18px;color:var(--tx2);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.hojas button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--lima)}
+.rdh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 18px}
+.rdh h2{font-size:24px;font-weight:600}
+.rdh span{color:var(--tx2);font-size:15px}
+.aviso{background:#fff;border:1px solid var(--ln);border-left:4px solid var(--lima);border-radius:8px;padding:12px 16px;margin:0 0 24px;color:var(--tx2)}
+
+/* tarjetas */
+.puertas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px;margin:0 0 36px}
+.puerta{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:28px;display:flex;flex-direction:column}
+.pc{display:flex;gap:22px;align-items:flex-start;flex:1;padding-bottom:20px;border-bottom:1px solid var(--ln);margin-bottom:18px}
+.ico{flex:none;width:72px;height:72px;border-radius:14px;background:var(--lima0);color:var(--lima2);display:grid;place-items:center}
+.ico svg{width:34px;height:34px}
+.pc h3{font-size:22px;font-weight:600;margin:4px 0 6px}
+.pc p{margin:0;color:var(--tx2)}
+.pie{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chip{display:inline-block;border:1px solid var(--ln);border-radius:6px;padding:4px 12px;font-size:14px;color:var(--tx2);background:#fff}
+.chip.n{background:var(--lima0);border-color:#CFE3A8;color:var(--lima2);font-weight:600}
+.ir{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;background:var(--lima);color:var(--ink);border-radius:8px;padding:9px 18px}
+.ir:hover{background:#86B32E}
+.ir svg{width:16px;height:16px}
+.prox{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+
+/* administración del sistema */
+.tabla{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.envt{overflow-x:auto;margin:0 0 32px}
+.tabla th,.tabla td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap}
+.tabla th{white-space:normal;line-height:1.3}
+.tabla th{font:600 12px var(--ti);letter-spacing:.06em;text-transform:uppercase;color:var(--tx2);background:var(--bg2)}
+.tabla tr:last-child td{border-bottom:0}
+.tabla select,.tabla input[type=text]{border:1px solid var(--ln);border-radius:6px;padding:6px 8px;background:#fff}
+.tabla input[type=text]{width:150px}
+.tabla select{min-width:88px}
+.mail{font-weight:600}
+.peq{font-size:13px;color:var(--tx2)}
+.guardar{border:0;border-radius:6px;background:var(--lima);font-weight:600;padding:7px 14px;cursor:pointer}
+.guardar:disabled{background:var(--ln);color:var(--tx2);cursor:default}
+.est{font-size:14px;color:var(--lima2)}
+.est.mal{color:var(--mal)}
+.movs{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--ln);border-radius:14px}
+.movs li{padding:10px 16px;border-bottom:1px solid var(--ln);display:flex;gap:16px;flex-wrap:wrap}
+.movs li:last-child{border-bottom:0}
+.movs time{color:var(--tx2);min-width:130px}
+
+@media (max-width:700px){
+  .razon{display:none}
+  .quien small{display:none}
+  .lgm{width:48px;height:46px}
+  .caja{padding:24px}
+  .puerta{padding:22px}
+  .ico{width:56px;height:56px}
+  .ico svg{width:28px;height:28px}
+  .hojas button{font-size:16px;padding:0 14px 12px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">/*LOGO_SYMBOL*/</svg>
+
+<header class="barra">
+  <svg class="lgm" viewBox="0 0 960 920" role="img" aria-label="LYSI"><use href="#lg"/></svg>
+  <span class="razon">Logística y Servicios Integrales</span>
+  <div class="der" id="der">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+    <span>Acceso privado</span>
+  </div>
+</header>
+
+<!-- entrada -->
+<main class="acc" id="v-entrada">
+  <p class="ceja">Plataforma interna</p>
+  <h1>Plataforma LYSI</h1>
+  <p class="sub">Entrá con tu mail de LYSI y tu contraseña.</p>
+  <form class="caja" id="f-entrada" novalidate>
+    <p class="err" id="e-entrada" role="alert" hidden></p>
+    <p class="ok" id="i-entrada" role="status" hidden></p>
+    <div class="campo">
+      <label for="mail">Mail</label>
+      <input id="mail" type="email" inputmode="email" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore required>
+    </div>
+    <div class="campo">
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-bwignore required>
+      <button type="button" class="ojo" id="ojo" aria-label="Mostrar la contraseña" aria-pressed="false" style="top:36px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <button class="pri" id="b-entrar" type="submit">Entrar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <p class="nota">¿No tenés usuario? Pedíselo al administrador del sistema.</p>
+  </form>
+</main>
+
+<!-- usuario sin habilitar -->
+<main class="acc" id="v-inactivo" hidden>
+  <p class="ceja">Plataforma interna</p>
+  <h1>Tu usuario todavía no está habilitado</h1>
+  <p class="sub">Entraste bien, pero el administrador del sistema todavía no te activó ni te dio permisos. Avisale y volvé a entrar.</p>
+  <div class="caja" style="text-align:center"><button class="sec" data-a="salir">Salir</button></div>
+</main>
+
+<!-- inicio -->
+<main class="acc" id="v-inicio" hidden>
+  <p class="ceja">Plataforma interna</p>
+  <h1 id="saludo">Hola</h1>
+  <p class="sub" id="sub-inicio">Estas son las áreas que tenés habilitadas.</p>
+  <nav class="hojas" role="tablist" aria-label="Áreas" id="hojas"></nav>
+  <section id="panel" role="tabpanel"></section>
+</main>
+
+<script>/*SUPABASE_UMD*/</script>
+<script>
+"use strict";
+/* =====================================================================
+   Configuración
+   ===================================================================== */
+const SUPABASE_URL = "https://cbvxrgjzmsorhkbmbzmt.supabase.co";
+const SUPABASE_KEY = "sb_publishable_BG-6OrJA1h04DCO76xv6Zg_xjNxmIe6";   // clave pública: la seguridad la dan las políticas de la base
+const MINUTOS_SIN_USO = 15;
+const REPORTES_URL = "../";   // la app de Reportes: la plataforma vive en su carpeta plataforma/ (mismo sitio)
+const RRHH_URL = "";   // link de la app actual de RRHH: se carga cuando esté publicada sin datos reales
+
+const NIVEL_TXT = { ver: "Puede ver", cargar: "Puede cargar", aprobar: "Puede aprobar" };
+const NIVEL_N = { ver: 1, cargar: 2, aprobar: 3 };
+
+/* Qué muestra cada hoja. En la Fase 1 las tarjetas abren las apps actuales;
+   "proximas" son las secciones que se suman cuando cada módulo pase a la base. */
+const HOJAS = {
+  "admin-control": {
+    sub: "Informes y herramientas de control.",
+    grupos: [
+      { titulo: "Reportes", tarjetas: [
+        { t: "Informe de combustible", d: "Consumos mensuales y evaluación anual de la flota.", ico: "fuel", informe: "combustible" },
+        { t: "Informe de mantenimiento", d: "Compras, proveedores y gastos de mantenimiento.", ico: "bars", informe: "gastos" } ] },
+      { titulo: "Herramientas", tarjetas: [
+        { t: "Declaraciones RENPRE", d: "Cruce de remitos contra lo declarado en el RENPRE.", ico: "check", interno: REPORTES_URL + "?desde=plataforma&herr=renpre" },
+        { t: "Circulación nocturna", d: "Completa la planilla de circulaciones nocturnas.", ico: "moon", interno: REPORTES_URL + "?desde=plataforma&herr=nocturna" } ] } ]
+  },
+  "rrhh": {
+    sub: "Gestión del personal.",
+    grupos: [ { titulo: "Aplicación", tarjetas: [
+      { t: "App de Recursos humanos", d: "Novedades, vencimientos, habilitaciones, vacaciones, legajos y más.", ico: "people", url: RRHH_URL } ] } ],
+    proximas: ["Novedades", "Vencimientos y turnos", "Habilitaciones en clientes", "Pedidos y reclamos", "Vacaciones", "Capacitaciones", "Ropa y EPP", "Comunicaciones", "Selección e ingresos", "Liquidación", "Legajos", "Estadísticas"]
+  },
+  "trafico": {
+    sub: "Programación y seguimiento de choferes.",
+    grupos: [ { titulo: "Aplicación", tarjetas: [
+      { t: "Tráfico", d: "Programación, novedades, turnos a coordinar y entrega de ropa.", ico: "truck", url: RRHH_URL } ] } ],
+    proximas: ["Programación", "Novedades", "Vacaciones", "Turnos a coordinar", "Habilitaciones en clientes", "Entregar ropa y EPP"]
+  },
+  "jefatura": {
+    sub: "Vista general de la empresa.",
+    grupos: [ { titulo: "Aplicación", tarjetas: [
+      { t: "Jefatura", d: "Novedades, ausentismo y estadísticas.", ico: "chart", url: RRHH_URL } ] } ],
+    proximas: ["Tablero general", "Novedades y ausentismo", "Estadísticas", "Consumo de combustible"]
+  },
+  "mi-espacio": {
+    sub: "Tus avisos, pedidos y documentos.",
+    grupos: [ { titulo: "Aplicación", tarjetas: [
+      { t: "Mi espacio", d: "Calendario, mensajes, capacitaciones, pedidos y legajo.", ico: "user", url: RRHH_URL } ] } ],
+    proximas: ["Mi calendario", "Mensajes", "Capacitaciones", "Mis novedades", "Pedidos y reclamos", "Rendiciones", "Mi legajo"]
+  }
+};
+
+const ICO = {
+  fuel: '<path d="M4 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M3 20h12M6.5 7h5v4h-5zM14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  bars: '<path d="M6 20v-6M12 20V8M18 20V4"/>',
+  check: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14l2 2 4-4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 4 6"/>',
+  truck: '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  chart: '<path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  flecha: '<path d="M7 17L17 7M9 7h8v8"/>',
+  salir: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>'
+};
+const svg = (k, cls) => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = id => document.getElementById(id);
+
+/* =====================================================================
+   Conexión: la sesión vive solo en esta pestaña (sessionStorage). Sirve para ir
+   a un informe y volver sin entrar de nuevo; al cerrar la pestaña se pierde.
+   Nunca se guarda la contraseña: solo el pase temporal que da Supabase.
+   ===================================================================== */
+const CLAVE_SESION = "lysi_sesion", CLAVE_USO = "lysi_uso";
+const pestaña = {
+  getItem: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  setItem: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} },
+  removeItem: k => { try { sessionStorage.removeItem(k); } catch (e) {} }
+};
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, storageKey: CLAVE_SESION, storage: pestaña, autoRefreshToken: true, detectSessionInUrl: false }
+});
+
+const S = { yo: null, permisos: [], areas: [], hoja: null, admin: null };
+
+function ver(vista) {
+  ["v-entrada", "v-inactivo", "v-inicio"].forEach(v => { $(v).hidden = v !== vista; });
+  const der = $("der");
+  if (vista === "v-entrada") {
+    der.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Acceso privado</span>`;
+  } else {
+    const n = S.yo ? (S.yo.nombre || S.yo.mail) : "";
+    der.innerHTML = `<span class="quien"><b>${esc(n)}</b>${S.yo && S.yo.nombre ? `<small>${esc(S.yo.mail)}</small>` : ""}</span><button class="sec" data-a="salir" style="display:flex;align-items:center;gap:6px">${svg("salir")}Salir</button>`;
+  }
+}
+
+/* =====================================================================
+   Entrada
+   ===================================================================== */
+function mostrarError(t) { const e = $("e-entrada"); e.textContent = t; e.hidden = !t; }
+function mostrarInfo(t) { const e = $("i-entrada"); e.textContent = t; e.hidden = !t; }
+
+$("ojo").addEventListener("click", () => {
+  const c = $("clave"), on = c.type === "password";
+  c.type = on ? "text" : "password";
+  $("ojo").setAttribute("aria-pressed", String(on));
+  $("ojo").setAttribute("aria-label", on ? "Ocultar la contraseña" : "Mostrar la contraseña");
+});
+
+$("f-entrada").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  mostrarError(""); mostrarInfo("");
+  const mail = $("mail").value.trim().toLowerCase(), clave = $("clave").value;
+  $("mail").removeAttribute("aria-invalid"); $("clave").removeAttribute("aria-invalid");
+  if (!mail || !clave) {
+    if (!mail) $("mail").setAttribute("aria-invalid", "true");
+    if (!clave) $("clave").setAttribute("aria-invalid", "true");
+    return mostrarError("Completá el mail y la contraseña.");
+  }
+  const b = $("b-entrar"); b.disabled = true;
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: mail, password: clave });
+    if (error) {
+      const m = (error.message || "").toLowerCase();
+      if (m.includes("invalid login")) mostrarError("El mail o la contraseña no son correctos.");
+      else if (m.includes("not confirmed")) mostrarError("Tu mail todavía no está confirmado. Pedile al administrador que lo confirme.");
+      else if (error.status === 429 || m.includes("rate")) mostrarError("Demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.");
+      else mostrarError("No se pudo entrar. Revisá tu conexión y probá de nuevo.");
+      return;
+    }
+    $("clave").value = ""; $("mail").value = "";
+    await cargarTodo();
+  } catch (e) {
+    mostrarError("No se pudo conectar con la plataforma. Revisá tu conexión y probá de nuevo.");
+  } finally { b.disabled = false; }
+});
+
+async function salir(motivo) {
+  try { await sb.auth.signOut({ scope: "local" }); } catch (e) {}
+  [CLAVE_SESION, CLAVE_USO, "lysi_puente"].forEach(k => pestaña.removeItem(k));
+  S.yo = null; S.permisos = []; S.areas = []; S.hoja = null; S.admin = null;
+  $("hojas").innerHTML = ""; $("panel").innerHTML = "";
+  ver("v-entrada");
+  mostrarError("");
+  mostrarInfo(motivo || "");
+  $("mail").focus();
+}
+
+/* cierre automático por falta de uso */
+/* el último uso se comparte con la app de Reportes (misma pestaña), así cuenta lo que se hace en un informe */
+const usoGuardado = () => +(pestaña.getItem(CLAVE_USO) || 0);
+let ultimoUso = Date.now();
+function marcarUso() { ultimoUso = Date.now(); pestaña.setItem(CLAVE_USO, String(ultimoUso)); }
+["pointerdown", "keydown", "scroll", "touchstart"].forEach(t => addEventListener(t, () => { if (S.yo) marcarUso(); }, { passive: true }));
+function revisarUso() {
+  const u = Math.max(ultimoUso, usoGuardado());
+  if (S.yo && Date.now() - u > MINUTOS_SIN_USO * 60000) salir(`Se cerró la sesión por ${MINUTOS_SIN_USO} minutos sin uso. Volvé a entrar.`);
+}
+setInterval(revisarUso, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarUso(); });
+
+/* =====================================================================
+   Datos del usuario
+   ===================================================================== */
+async function cargarTodo() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return salir();
+  const [u, p, a] = await Promise.all([
+    sb.from("usuarios").select("id, mail, nombre, legajo, activo, es_admin").eq("id", user.id),
+    sb.from("permisos").select("area_id, seccion, nivel").eq("usuario_id", user.id),
+    sb.from("areas").select("id, nombre, orden").order("orden")
+  ]);
+  if (u.error) throw u.error;
+  S.yo = (u.data || [])[0] || null;
+  if (!S.yo || !S.yo.activo) { S.yo = S.yo || { mail: user.email }; ver("v-inactivo"); return; }
+  S.permisos = p.data || [];
+  S.areas = a.data || [];
+  marcarUso();
+  pintarInicio();
+}
+
+const nivelEn = area => {
+  let n = null;
+  S.permisos.filter(x => x.area_id === area).forEach(x => { if (!n || NIVEL_N[x.nivel] > NIVEL_N[n]) n = x.nivel; });
+  return n;
+};
+function misHojas() {
+  const h = S.areas.filter(a => nivelEn(a.id)).map(a => ({ id: a.id, nombre: a.nombre }));
+  if (S.yo.es_admin) h.push({ id: "_admin", nombre: "Administración del sistema" });
+  return h;
+}
+
+function pintarInicio() {
+  ver("v-inicio");
+  const nombre = (S.yo.nombre || "").split(" ")[0];
+  $("saludo").textContent = nombre ? `Hola, ${nombre}` : "Hola";
+  const h = misHojas();
+  if (!h.length) {
+    $("sub-inicio").textContent = "Tu usuario está activo, pero todavía no tiene áreas asignadas. Pedíselas al administrador del sistema.";
+    $("hojas").innerHTML = ""; $("panel").innerHTML = ""; return;
+  }
+  $("sub-inicio").textContent = h.length > 1 ? "Elegí un área. Solo ves las que tenés habilitadas." : "Esta es el área que tenés habilitada.";
+  if (!S.hoja || !h.some(x => x.id === S.hoja)) S.hoja = h[0].id;
+  $("hojas").innerHTML = `<span class="hl">Áreas</span>` + h.map(x =>
+    `<button type="button" role="tab" data-hoja="${esc(x.id)}" aria-selected="${x.id === S.hoja}" tabindex="${x.id === S.hoja ? 0 : -1}">${esc(x.nombre)}</button>`).join("");
+  pintarHoja();
+}
+
+function tarjeta(c, nivel) {
+  const pie = c.informe
+    ? `<button type="button" class="ir" data-a="informe" data-r="${esc(c.informe)}" style="border:0;cursor:pointer">Abrir ${svg("flecha")}</button><span class="est" role="status"></span>`
+    : c.interno
+    ? `<a class="ir" href="${esc(c.interno)}">Abrir ${svg("flecha")}</a>`
+    : c.url
+    ? `<a class="ir" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">Abrir ${svg("flecha")}</a>`
+    : `<span class="chip">Pendiente de conectar</span>`;
+  return `<article class="puerta"><div class="pc"><span class="ico">${svg(c.ico)}</span><div><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p></div></div>
+    <div class="pie">${pie}${nivel ? `<span class="chip n">${NIVEL_TXT[nivel]}</span>` : ""}</div></article>`;
+}
+
+function pintarHoja() {
+  document.querySelectorAll("#hojas [role=tab]").forEach(b => {
+    const on = b.dataset.hoja === S.hoja; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  });
+  if (S.hoja === "_admin") return pintarAdmin();
+  const cfg = HOJAS[S.hoja] || { grupos: [] }, nivel = nivelEn(S.hoja);
+  let html = cfg.aviso ? `<p class="aviso">${esc(cfg.aviso)}</p>` : "";
+  cfg.grupos.forEach(g => {
+    html += `<div class="rdh"><h2>${esc(g.titulo)}</h2><span>${g.tarjetas.length} ${g.tarjetas.length === 1 ? "acceso" : "accesos"}</span></div>
+      <div class="puertas">${g.tarjetas.map(c => tarjeta(c, nivel)).join("")}</div>`;
+  });
+  if (cfg.proximas) {
+    html += `<div class="rdh"><h2>Se suman a la plataforma</h2><span>cuando el módulo pase a la base</span></div>
+      <ul class="prox">${cfg.proximas.map(x => `<li class="chip">${esc(x)}</li>`).join("")}</ul>`;
+  }
+  $("panel").innerHTML = html;
+}
+
+/* =====================================================================
+   Administración del sistema: usuarios y permisos por área
+   ===================================================================== */
+async function pintarAdmin() {
+  const panel = $("panel");
+  panel.innerHTML = `<p class="aviso">Cargando usuarios…</p>`;
+  const [u, p, m] = await Promise.all([
+    sb.from("usuarios").select("id, mail, nombre, legajo, activo, es_admin").order("mail"),
+    sb.from("permisos").select("usuario_id, area_id, seccion, nivel"),
+    sb.from("movimientos").select("cuando, tabla, accion, despues, antes").order("cuando", { ascending: false }).limit(15)
+  ]);
+  if (u.error || p.error) { panel.innerHTML = `<p class="err">No se pudieron leer los usuarios. Probá de nuevo.</p>`; return; }
+  S.admin = { usuarios: u.data || [], permisos: p.data || [] };
+  const areas = S.areas;
+  const sel = (uid, area) => {
+    const cur = (S.admin.permisos.find(x => x.usuario_id === uid && x.area_id === area && x.seccion === "*") || {}).nivel || "";
+    return `<select data-area="${esc(area)}" aria-label="Permiso en ${esc((areas.find(a => a.id === area) || {}).nombre)}">
+      <option value=""${cur ? "" : " selected"}>—</option>
+      ${["ver", "cargar", "aprobar"].map(n => `<option value="${n}"${cur === n ? " selected" : ""}>${n}</option>`).join("")}</select>`;
+  };
+  const filas = S.admin.usuarios.map(x => {
+    const yo = x.id === S.yo.id;
+    return `<tr data-uid="${esc(x.id)}">
+      <td><div class="mail">${esc(x.mail)}</div>${x.es_admin ? `<div class="peq">Administrador del sistema</div>` : ""}</td>
+      <td><input type="text" data-c="nombre" value="${esc(x.nombre || "")}" placeholder="Nombre y apellido" aria-label="Nombre de ${esc(x.mail)}"></td>
+      <td><label class="peq" style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-c="activo"${x.activo ? " checked" : ""}${yo ? " disabled" : ""}> Activo</label></td>
+      ${areas.map(a => `<td>${sel(x.id, a.id)}</td>`).join("")}
+      <td><button class="guardar" data-a="guardarUsuario" disabled>Guardar</button> <span class="est" role="status"></span></td>
+    </tr>`;
+  }).join("");
+  const mov = (m.data || []).map(x => {
+    const reg = x.despues || x.antes || {};
+    const que = reg.mail || reg.apellido_nombre || reg.patente || reg.nombre || (reg.area_id ? `${reg.area_id} (${reg.nivel})` : "");
+    const acc = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Baja" }[x.accion] || x.accion;
+    return `<li><time>${esc(new Date(x.cuando).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }))}</time><span>${esc(acc)} en ${esc(x.tabla)}</span><span class="peq">${esc(que)}</span></li>`;
+  }).join("");
+  panel.innerHTML = `
+    <p class="aviso">Para sumar a alguien, crealo en Supabase → Authentication → Users → Add user. Aparece acá inactivo: activalo, elegí sus permisos y tocá Guardar.</p>
+    <div class="rdh"><h2>Usuarios y permisos</h2><span>${S.admin.usuarios.length} ${S.admin.usuarios.length === 1 ? "usuario" : "usuarios"}</span></div>
+    <div class="envt"><table class="tabla">
+      <thead><tr><th>Mail</th><th>Nombre</th><th>Estado</th>${areas.map(a => `<th>${esc(a.nombre)}</th>`).join("")}<th></th></tr></thead>
+      <tbody>${filas}</tbody></table></div>
+    <p class="peq" style="margin:-20px 0 32px">ver: consulta · cargar: consulta y carga · aprobar: además aprueba lo que cargan otros. Ser administrador del sistema no da acceso a los datos de las áreas.</p>
+    <div class="rdh"><h2>Últimos cambios</h2><span>registro automático</span></div>
+    ${mov ? `<ul class="movs">${mov}</ul>` : `<p class="aviso">Todavía no hay cambios registrados.</p>`}`;
+}
+
+document.addEventListener("input", ev => {
+  const tr = ev.target.closest && ev.target.closest("tr[data-uid]");
+  if (tr) { tr.querySelector(".guardar").disabled = false; tr.querySelector(".est").textContent = ""; }
+});
+document.addEventListener("change", ev => {
+  const tr = ev.target.closest && ev.target.closest("tr[data-uid]");
+  if (tr) { tr.querySelector(".guardar").disabled = false; tr.querySelector(".est").textContent = ""; }
+});
+
+async function guardarUsuario(tr) {
+  const uid = tr.dataset.uid, b = tr.querySelector(".guardar"), est = tr.querySelector(".est");
+  b.disabled = true; est.className = "est"; est.textContent = "Guardando…";
+  try {
+    const nombre = tr.querySelector("[data-c=nombre]").value.trim() || null;
+    const activoEl = tr.querySelector("[data-c=activo]");
+    const cambio = { nombre };
+    if (!activoEl.disabled) cambio.activo = activoEl.checked;
+    const r1 = await sb.from("usuarios").update(cambio).eq("id", uid);
+    if (r1.error) throw r1.error;
+    for (const s of tr.querySelectorAll("select[data-area]")) {
+      const area = s.dataset.area, nivel = s.value;
+      const antes = (S.admin.permisos.find(x => x.usuario_id === uid && x.area_id === area && x.seccion === "*") || {}).nivel || "";
+      if (nivel === antes) continue;
+      const r = nivel
+        ? await sb.from("permisos").upsert({ usuario_id: uid, area_id: area, seccion: "*", nivel }, { onConflict: "usuario_id,area_id,seccion" })
+        : await sb.from("permisos").delete().eq("usuario_id", uid).eq("area_id", area).eq("seccion", "*");
+      if (r.error) throw r.error;
+    }
+    est.textContent = "Guardado";
+    if (uid === S.yo.id) { await cargarTodo(); S.hoja = "_admin"; pintarInicio(); return; }
+    setTimeout(pintarAdmin, 600);
+  } catch (e) {
+    est.className = "est mal"; est.textContent = "No se pudo guardar"; b.disabled = false;
+  }
+}
+
+/* =====================================================================
+   Clicks y teclado
+   ===================================================================== */
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("[data-a], [data-hoja]");
+  if (!t) return;
+  if (t.dataset.hoja) { S.hoja = t.dataset.hoja; pintarHoja(); return; }
+  const a = t.dataset.a;
+  if (a === "salir") salir();
+  if (a === "informe") abrirInforme(t);
+  if (a === "guardarUsuario") guardarUsuario(t.closest("tr"));
+});
+$("hojas").addEventListener("keydown", ev => {
+  if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+  const tabs = [...$("hojas").querySelectorAll("[role=tab]")], i = tabs.findIndex(b => b.dataset.hoja === S.hoja);
+  const n = tabs[(i + (ev.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+  S.hoja = n.dataset.hoja; pintarHoja(); n.focus();
+});
+
+/* Abre un informe de Reportes sin pedir nada: la llave la da Supabase solo a quien tiene permiso.
+   Viaja a la app de Reportes por sessionStorage (misma pestaña, mismo sitio) y Reportes la borra al leerla. */
+async function abrirInforme(b) {
+  const rep = b.dataset.r, est = b.parentNode.querySelector(".est");
+  b.disabled = true; if (est) { est.className = "est"; est.textContent = "Abriendo…"; }
+  try {
+    const { data, error } = await sb.from("llaves_reportes").select("mail, clave").eq("reporte", rep);
+    if (error) throw error;
+    const k = (data || [])[0];
+    if (!k) { if (est) { est.className = "est mal"; est.textContent = "Este informe todavía no está conectado. Avisale al administrador."; } b.disabled = false; return; }
+    marcarUso();
+    pestaña.setItem("lysi_puente", JSON.stringify({ r: rep, m: k.mail, c: k.clave, t: Date.now() }));
+    location.href = REPORTES_URL + "?desde=plataforma";
+  } catch (e) {
+    if (est) { est.className = "est mal"; est.textContent = "No se pudo abrir. Probá de nuevo."; }
+    b.disabled = false;
+  }
+}
+
+/* Al cargar: si en esta pestaña ya había una sesión (por ejemplo, al volver de un informe), sigue sin pedir nada,
+   salvo que hayan pasado 15 minutos sin uso. */
+(async function arrancar() {
+  ver("v-entrada");
+  pestaña.removeItem("lysi_puente");
+  let ses = null;
+  try { ses = (await sb.auth.getSession()).data.session; } catch (e) {}
+  if (ses) {
+    if (Date.now() - usoGuardado() > MINUTOS_SIN_USO * 60000) return salir(`Se cerró la sesión por ${MINUTOS_SIN_USO} minutos sin uso. Volvé a entrar.`);
+    try { await cargarTodo(); return; } catch (e) { return salir(); }
+  }
+  $("mail").focus();
+})();
+</script>
+</body>
+</html>
