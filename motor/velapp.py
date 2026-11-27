@@ -36,6 +36,12 @@ td.lug{white-space:normal;min-width:220px;max-width:420px;color:var(--tx2);font-
 .vel-sin{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 0}
 .vel-sin .kpi .kv{font-size:30px}
 .vel-una{font-weight:400;color:var(--tx2);font-size:.88em}
+table.vel-rk tr.vel-c80 td:nth-child(3){color:#8A1F11}
+td.vel-dias{white-space:normal;min-width:170px;max-width:320px;font-size:13px;line-height:1.35}
+.vel-det{border-top:1px solid var(--ln);padding:8px 0}
+.vel-det summary{cursor:pointer;font-size:15px}
+.vel-det summary span{color:var(--tx2);font-size:13.5px;margin-left:6px}
+.vel-det .tw{margin:8px 0 4px}
 .vel-olv{background:none;border:0;padding:0;margin:6px 0 0;color:var(--tx2);font:13.5px var(--cu);text-decoration:underline;cursor:pointer}
 """
 
@@ -104,7 +110,7 @@ function velCampos(clave,ed){if(!ed)return'<td class="vel-c"><span class="vh">�
  var o=VEL_DISCO.map(function(x){return'<option value="'+esc(x)+'">'+(x||"Elegí…")+"</option>";}).join("");
  return'<td class="vel-c"><select data-vk="'+esc(clave)+'" data-vc="disco" aria-label="Disco tacógrafo">'+o+'</select></td><td class="vel-c"><input type="text" maxlength="300" data-vk="'+esc(clave)+'" data-vc="detalle" placeholder="Detalle" aria-label="Detalle"></td>';}
 function velSemanaHtml(d,s,ed){var w=d.semanas[s],c=w.cuenta,a=w.cuenta_ant,pid="v"+s.replace(/-/g,""),h="";
- h+='<article class="apartado" id="'+pid+'" data-ap="'+pid+'" data-vsem="'+s+'" hidden><header class="aph"><h1>'+esc(velTitulo(s))+'</h1><p>Excesos de velocidad registrados por Filarus, de lunes a domingo. Se controla cada +80 contra el disco del tacógrafo.</p><div class="vel-est" id="'+pid+'-est"></div></header>';
+ h+='<article class="apartado" id="'+pid+'" data-ap="'+pid+'" data-vsem="'+s+'" data-vel="1" hidden><header class="aph"><h1>'+esc(velTitulo(s))+'</h1><p>Excesos de velocidad registrados por Filarus, de lunes a domingo. Se controla cada +80 contra el disco del tacógrafo.</p><div class="vel-est" id="'+pid+'-est"></div></header>';
  h+='<section id="'+pid+'-resumen" data-kpis="resumen"><h2>Excesos de la semana</h2><div class="kpis">'+velKpi(c["80"],"excesos +80",a?a["80"]:null,"c")+velKpi(c["60"],"excesos +60",a?a["60"]:null,"a")+velKpi(c["40"],"excesos +40",a?a["40"]:null)+"</div></section>";
  h+='<section id="'+pid+'-80"><h2>Excesos +80 a controlar</h2>';
  if(!w.grupos80.length)h+='<p class="nota">No hubo excesos +80 esta semana.</p>';
@@ -128,8 +134,52 @@ function velSemanaHtml(d,s,ed){var w=d.semanas[s],c=w.cuenta,a=w.cuenta_ant,pid=
   +'<div class="kpi"><div class="kv">'+r.sin_eventos.length+'</div><div class="kl">unidades sin eventos esta semana</div><div class="kn">'+(a?(r.sin_eventos.length?"Tenían la semana anterior: "+esc(r.sin_eventos.map(function(x){return x.movil+" ("+x.eventos_ant+")";}).join(", ")):"—"):"sin semana anterior cargada")+"</div></div></div>";
  h+='<p class="vel-nota">Nada de esto se corrige: queda como vino de Filarus, marcado para que se revise.</p></section>';
  h+='<div class="vel-bar" id="'+pid+'-bar"></div></article>';return h;}
+// ── Historial: ranking de choferes por mes y por año (primero +80, después +60 y +40) ──
+function velVarM(a,b){if(b==null)return'<div class="kn">sin mes anterior cargado</div>';var dd=a-b;return'<div class="kn">mes anterior: '+num(b)+(dd?" ("+(dd>0?"+":"−")+num(Math.abs(dd))+")":"")+"</div>";}
+var VEL_DIAS_SEM=["dom","lun","mar","mié","jue","vie","sáb"];
+function velDia(f){var d=new Date(f.slice(0,10)+"T12:00:00");return VEL_DIAS_SEM[d.getDay()]+" "+velDM(f)+" "+f.slice(11,16);}
+function velDias(xs){if(!xs||!xs.length)return"—";return xs.map(function(x){return velDM(x[0])+(x[1]>1?" ("+x[1]+")":"");}).join(", ");}
+function velRanking(r,tit){var h="";
+ if(!r.filas.length)return'<p class="nota">No hay eventos con chofer en este período.</p>';
+ h+='<div class="tw"><table class="vel-rk"><thead><tr><th class="r">Puesto</th><th>Chofer</th><th class="r">+80</th><th class="r">+60</th><th class="r">+40</th><th class="r">Total</th><th class="r">Vel. máx.</th><th>Días con +80</th><th class="r">Días con excesos</th><th>Unidades</th></tr></thead><tbody>';
+ r.filas.forEach(function(f){h+='<tr'+(f.n80?' class="vel-c80"':"")+'><td class="r">'+f.puesto+"</td><td><b>"+esc(f.chofer)+'</b></td><td class="r">'+(f.n80?"<b>"+f.n80+"</b>":"0")+'</td><td class="r">'+f.n60+'</td><td class="r">'+f.n40+'</td><td class="r">'+f.total+'</td><td class="r">'+(f.vmax==null?"—":f.vmax+" km/h")+'</td><td class="vel-dias">'+velDias(f.dias80)+'</td><td class="r">'+f.dias+"</td><td>"+esc(f.moviles.join(", "))+"</td></tr>";});
+ h+="</tbody></table></div>";
+ var con=r.filas.filter(function(f){return f.n80;});
+ h+='<h3>Detalle por chofer</h3><p class="nota">Cada +80 con su día y hora, y los días en que tuvo excesos +60 o +40 (entre paréntesis, cuántos ese día).</p>';
+ r.filas.forEach(function(f){h+='<details class="vel-det"><summary><b>'+esc(f.chofer)+'</b> <span>'+f.n80+" de +80 · "+f.n60+" de +60 · "+f.n40+" de +40 · "+f.dias+(f.dias===1?" día":" días")+"</span></summary>";
+  if(f.ev80.length){h+='<div class="tw"><table><thead><tr><th>Día y hora</th><th>Móvil</th><th class="r">Vel. máx.</th><th class="r">Duración</th><th>Lugar</th></tr></thead><tbody>';
+   f.ev80.forEach(function(e){h+="<tr><td>"+esc(velDia(e.f))+"</td><td>"+esc(e.m)+'</td><td class="r">'+(e.v==null?"—":e.v+" km/h")+(e.mk.indexOf("dato a revisar")>=0?'<span class="vel-mk">revisar</span>':"")+'</td><td class="r">'+velDur(e.s)+'</td><td class="lug">'+esc(e.l)+"</td></tr>";});
+   h+="</tbody></table></div>";}else h+='<p class="vel-nota">Sin excesos +80 en el período.</p>';
+  h+='<p class="vel-nota"><b>Días con +60 o +40:</b> '+(f.dias6040.length?velDias(f.dias6040):"ninguno")+"</p></details>";});
+ if(!con.length)h+='<p class="vel-nota">Nadie tuvo excesos +80 en el período.</p>';
+ if(r.sin_chofer)h+='<p class="vel-nota">Además hubo <b>'+num(r.sin_chofer)+"</b> eventos sin chofer asignado en Filarus, que no entran al ranking: "+esc(r.sin_chofer_unidades.slice(0,10).map(function(x){return x[0]+" ("+x[1]+")";}).join(", "))+(r.sin_chofer_unidades.length>10?" y "+(r.sin_chofer_unidades.length-10)+" unidades más":"")+".</p>";
+ return h;}
+function velMesHtml(d,m,ant){var x=d.historial.meses[m],a=ant?d.historial.meses[ant]:null,c=x.cuenta,pid="vm"+m.replace(/-/g,"");
+ var h='<article class="apartado" id="'+pid+'" data-ap="'+pid+'" data-vel="1" hidden><header class="aph"><h1>'+esc(mayus(x.nombre))+'</h1><p>Historial del mes: todos los excesos de velocidad registrados por Filarus'+(x.parcial?", <b>cargado hasta el "+esc(velDMY(x.hasta))+"</b> (el mes todavía no está completo)":"")+'. Ranking de choferes: primero los +80, después los +60 y los +40.</p></header>';
+ h+='<section id="'+pid+'-resumen" data-kpis="resumen"><h2>Excesos del mes</h2><div class="kpis">'
+  +'<div class="kpi" data-e="c"><div class="kv">'+num(c["80"])+'</div><div class="kl">excesos +80</div>'+velVarM(c["80"],a?a.cuenta["80"]:null)+"</div>"
+  +'<div class="kpi" data-e="a"><div class="kv">'+num(c["60"])+'</div><div class="kl">excesos +60</div>'+velVarM(c["60"],a?a.cuenta["60"]:null)+"</div>"
+  +'<div class="kpi"><div class="kv">'+num(c["40"])+'</div><div class="kl">excesos +40</div>'+velVarM(c["40"],a?a.cuenta["40"]:null)+"</div>"
+  +'<div class="kpi"><div class="kv">'+x.ranking.filas.filter(function(f){return f.n80;}).length+'</div><div class="kl">choferes con +80</div><div class="kn">de '+x.ranking.filas.length+" con algún exceso</div></div></div>"
+  +(a&&a.parcial===false&&x.parcial?'<p class="vel-nota">La comparación con el mes anterior es con el mes completo: este todavía está en curso.</p>':"")+"</section>";
+ h+='<section id="'+pid+'-rk"><h2>Ranking de choferes</h2>'+velRanking(x.ranking)+"</section></article>";return h;}
+function velAnioHtml(d,y){var x=d.historial.anios[y],c=x.cuenta,pid="va"+y,h="";
+ h+='<article class="apartado" id="'+pid+'" data-ap="'+pid+'" data-vel="1" hidden><header class="aph"><h1>Año '+esc(y)+'</h1><p>Acumulado del año con los meses cargados ('+esc(x.meses.map(function(m){return d.historial.meses[m].nombre+(d.historial.meses[m].parcial?" (en curso)":"");}).join(", "))+'). Ranking de choferes: primero los +80, después los +60 y los +40.</p></header>';
+ h+='<section id="'+pid+'-resumen" data-kpis="resumen"><h2>Excesos del año</h2><div class="kpis">'
+  +'<div class="kpi" data-e="c"><div class="kv">'+num(c["80"])+'</div><div class="kl">excesos +80</div></div>'
+  +'<div class="kpi" data-e="a"><div class="kv">'+num(c["60"])+'</div><div class="kl">excesos +60</div></div>'
+  +'<div class="kpi"><div class="kv">'+num(c["40"])+'</div><div class="kl">excesos +40</div></div>'
+  +'<div class="kpi"><div class="kv">'+x.ranking.filas.filter(function(f){return f.n80;}).length+'</div><div class="kl">choferes con +80</div><div class="kn">de '+x.ranking.filas.length+" con algún exceso</div></div></div>";
+ h+='<h3>Mes a mes</h3><div class="tw"><table><thead><tr><th>Mes</th><th class="r">+80</th><th class="r">+60</th><th class="r">+40</th><th class="r">Total</th><th class="r">Choferes con +80</th><th>Primero del ranking</th></tr></thead><tbody>';
+ x.meses.forEach(function(m){var mm=d.historial.meses[m],f=mm.ranking.filas[0];h+="<tr><td>"+esc(mayus(mm.nombre))+(mm.parcial?' <span class="vel-mk">hasta el '+esc(velDM(mm.hasta))+"</span>":"")+'</td><td class="r"><b>'+mm.cuenta["80"]+'</b></td><td class="r">'+num(mm.cuenta["60"])+'</td><td class="r">'+num(mm.cuenta["40"])+'</td><td class="r">'+num(mm.total)+'</td><td class="r">'+mm.ranking.filas.filter(function(z){return z.n80;}).length+"</td><td>"+(f?esc(f.chofer)+" ("+f.n80+" de +80)":"—")+"</td></tr>";});
+ h+="</tbody></table></div></section>";
+ h+='<section id="'+pid+'-rk"><h2>Ranking de choferes del año</h2>'+velRanking(x.ranking)+"</section></article>";return h;}
 function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",partes="";
  ss.forEach(function(s,i){tabs+='<button type="button" data-ir="v'+s.replace(/-/g,"")+'">'+esc(velTab(s))+"</button>";partes+=velSemanaHtml(d,s,ed);});
+ var hi=d.historial||{meses:{},anios:{}},ms=Object.keys(hi.meses).sort(),ys=Object.keys(hi.anios).sort().reverse();
+ if(ms.length){tabs+='<span class="sep"></span>';
+  ys.forEach(function(y){tabs+='<button type="button" data-ir="va'+y+'">Año '+esc(y)+"</button>";partes+=velAnioHtml(d,y);});
+  ms.slice().reverse().forEach(function(m,i){var k=ms.indexOf(m);tabs+='<button type="button" data-ir="vm'+m.replace(/-/g,"")+'">'+esc(mayus(hi.meses[m].nombre))+"</button>";partes+=velMesHtml(d,m,k>0?ms[k-1]:null);});}
  if(!ss.length)return'<template data-tabs></template><div data-inicio=""></div><article class="apartado" id="v0"><header class="aph"><h1>Informe de velocidades</h1><p>Todavía no hay ninguna semana cargada.</p></header></article>';
  return'<template data-tabs>'+tabs+'</template><div data-inicio="v'+ss[0].replace(/-/g,"")+'"></div>'+partes;}
 function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;

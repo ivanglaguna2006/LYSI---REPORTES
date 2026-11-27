@@ -438,16 +438,81 @@ CAJA_DESC = "vel_descargos"
 CAJA_BASE = "vel_base"
 
 
+MESES_ES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+            "noviembre", "diciembre"]
+
+
+def ranking(eventos):
+    """Ranking de choferes por excesos: primero los +80, después los +60 y los +40. Los eventos sin chofer no
+    entran al ranking: se cuentan aparte, por unidad."""
+    por = defaultdict(list)
+    for e in eventos:
+        por[e["ch"] or ""].append(e)
+    filas = []
+    for ch, evs in por.items():
+        if not ch:
+            continue
+        n = Counter(e["n"] for e in evs)
+        e80 = sorted((e for e in evs if e["n"] == 80), key=lambda e: e["f"])
+        filas.append({"chofer": ch, "n80": n.get(80, 0), "n60": n.get(60, 0), "n40": n.get(40, 0), "total": len(evs),
+                      "vmax": max((e["v"] for e in evs if e["v"] is not None), default=None),
+                      "moviles": [m for m, _ in Counter(e["i"] or e["m"] for e in evs).most_common()],
+                      "semanas80": len({semana_de(e) for e in e80}),
+                      # días: [fecha ISO, cantidad] en orden de fecha
+                      "dias80": sorted([d, c] for d, c in Counter(e["f"][:10] for e in e80).items()),
+                      "dias6040": sorted([d, c] for d, c in Counter(e["f"][:10] for e in evs if e["n"] in (60, 40)).items()),
+                      "dias": len({e["f"][:10] for e in evs}),
+                      "ev80": [{"f": e["f"], "m": e["m"], "v": e["v"], "s": e["s"], "l": lugar_corto(e), "mk": e["mk"]} for e in e80]})
+    filas.sort(key=lambda x: (-x["n80"], -x["n60"], -x["n40"], x["chofer"]))
+    for i, f in enumerate(filas, 1):
+        f["puesto"] = i
+    sin = [e for e in por.get("", [])]
+    return {"filas": filas, "sin_chofer": len(sin),
+            "sin_chofer_unidades": [[u, c] for u, c in Counter(e["i"] or e["m"] for e in sin).most_common()]}
+
+
+def _cubierto_hasta(base):
+    """Último día cubierto por las cargas: el domingo de la última semana cargada."""
+    if not base["semanas"]:
+        return None
+    return date.fromisoformat(max(base["semanas"])) + timedelta(days=6)
+
+
+def historial(base):
+    """Ranking por mes (según la fecha de cada evento) y por año, con totales por nivel."""
+    todos = [e for s in base["semanas"].values() for e in s["eventos"]]
+    hasta = _cubierto_hasta(base)
+    meses, anios = {}, {}
+    for e in todos:
+        meses.setdefault(e["f"][:7], []).append(e)
+        anios.setdefault(e["f"][:4], []).append(e)
+    out_m = {}
+    for m in sorted(meses):
+        a, mm = int(m[:4]), int(m[5:])
+        fin = (date(a + (mm == 12), mm % 12 + 1, 1) - timedelta(days=1))
+        evs = meses[m]
+        out_m[m] = {"nombre": "%s %d" % (MESES_ES[mm], a), "cuenta": {n: sum(1 for e in evs if e["n"] == n) for n in NIVELES},
+                    "total": len(evs), "parcial": bool(hasta and hasta < fin),
+                    "hasta": hasta.isoformat() if hasta and hasta < fin else fin.isoformat(),
+                    "desde": min(e["f"][:10] for e in evs), "ranking": ranking(evs)}
+    out_a = {}
+    for a in sorted(anios):
+        evs = anios[a]
+        out_a[a] = {"cuenta": {n: sum(1 for e in evs if e["n"] == n) for n in NIVELES}, "total": len(evs),
+                    "meses": [m for m in sorted(out_m) if m.startswith(a)], "ranking": ranking(evs)}
+    return {"meses": out_m, "anios": out_a}
+
+
 def vista(base, p=None):
     """Lo que viaja a la app: la vista de cada semana (sin reincidencia: eso se calcula en la app con los
-    resultados del control) y los parámetros vigentes."""
+    resultados del control), el historial mensual y anual, y los parámetros vigentes."""
     p = {**PARAMETROS, **(p or {})}
     sem = {}
     for s in sorted(base["semanas"]):
         v = armar_semana(base, s, {}, p)
         v.pop("parametros", None)
         sem[s] = v
-    return {"v": 1, "parametros": p, "semanas": sem}
+    return {"v": 1, "parametros": p, "semanas": sem, "historial": historial(base)}
 
 
 def _maestra(adm, caja, rotar, P):

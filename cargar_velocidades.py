@@ -4,6 +4,8 @@
   python3 cargar_velocidades.py <DetInfracciones.xlsx> --semana AAAA-MM-DD            -> control. NO publica.
   python3 cargar_velocidades.py <DetInfracciones.xlsx> --semana AAAA-MM-DD --publicar -> además reescribe datos.json.
   python3 cargar_velocidades.py <archivo.xlsx> [<otro.xlsx> ...] [--publicar]         -> historia: se reparte por semana.
+  python3 cargar_velocidades.py --rearmar [--publicar]                                 -> vuelve a armar lo publicado sin
+                                                                                          sumar archivos (cambio de software).
 
 --semana es el lunes de la semana pedida; con él, un evento fuera de esa semana corta la carga (es lo que usa
 la carga automática de los lunes). Los eventos ya cargados se descartan; lo que había no se pisa.
@@ -27,7 +29,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     argv = sys.argv[1:]
-    semana, archivos, publicar, llave_salida = None, [], "--publicar" in argv, None
+    semana, archivos, publicar, llave_salida, rearmar = None, [], "--publicar" in argv, None, "--rearmar" in argv
     it = iter(argv)
     for a in it:
         if a == "--semana":
@@ -36,7 +38,7 @@ def main():
             llave_salida = next(it, None)
         elif not a.startswith("--"):
             archivos.append(a)
-    if not archivos or any(not os.path.isfile(a) for a in archivos):
+    if (not archivos and not rearmar) or any(not os.path.isfile(a) for a in archivos):
         sys.exit(__doc__)
     if semana:
         try:
@@ -93,8 +95,14 @@ def main():
     print("=" * 100)
     if not ok_total:
         sys.exit("No se publica: hay archivos con errores o que necesitan confirmación (ver arriba).")
-    if not total_nuevos:
+    if not total_nuevos and not rearmar:
         sys.exit("Nada nuevo para publicar: todos los eventos ya estaban cargados.")
+    if rearmar:
+        h = V.historial(base)
+        for m, x in h["meses"].items():
+            print("%s: +80 %d · +60 %d · +40 %d%s · primero del ranking: %s" % (
+                x["nombre"], x["cuenta"][80], x["cuenta"][60], x["cuenta"][40], " (hasta el %s)" % x["hasta"] if x["parcial"] else "",
+                (x["ranking"]["filas"][0]["chofer"] + " (%d de +80)" % x["ranking"]["filas"][0]["n80"]) if x["ranking"]["filas"] else "—"))
     if not publicar:
         print("Solo control: no se modificó nada. Para publicar, repetir con --publicar.")
         return

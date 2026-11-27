@@ -40,6 +40,12 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   contraseña (`adm.claves.velocidades`) para las dos cajas; permisos en `adm.usuarios`: `velocidades_control`
   y `velocidades_descargos`. Con su mail, Descargos no puede descifrar los eventos. `info.velocidades` lleva la
   lista de semanas cargadas (lunes ISO) para el tablero del inicio.
+- **Historial** (pedido de Ivo): pestañas «Año AAAA» y una por mes, después de las semanas. Ranking de choferes por
+  excesos (orden: +80, después +60, después +40; sin chofer va aparte), con los días de los +80 y, por chofer, un
+  detalle desplegable con cada +80 (día y hora, móvil, velocidad, duración, lugar) y los días con +60/+40: es para
+  saber qué día buscar en el disco del tacógrafo. Mes = fecha de cada evento; el mes en curso dice hasta qué día está
+  cargado. Se arma en `V.historial()` dentro de la vista. Después de un cambio de software:
+  `LYSI_LLAVE_VEL=<llave> python3 cargar_velocidades.py --rearmar --publicar`.
 - **Equipo recordado** (decisión de Ivo): la primera vez en cada computadora o celular se entra con mail + contraseña;
   después alcanza con el mail. El navegador guarda la llave del informe (no la contraseña) en `localStorage`
   (`lysi-velocidades-equipo`, por hash de mail); deja de servir cuando cambia la contraseña del informe (rota la

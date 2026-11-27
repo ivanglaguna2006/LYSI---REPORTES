@@ -737,7 +737,7 @@ function unidadDe(t){t=String(t||"").trim();if(!t||t.length>34)return null;var u
 function prepTablas(ap){if(!ap||ap.getAttribute("data-her"))return;ap.setAttribute("data-her","1");
  var ts=ap.querySelectorAll("table"),i,j,k;
  for(i=0;i<ts.length;i++){var t=ts[i],tb=t.tBodies[0];if(!tb)continue;
-  for(j=0;j<tb.rows.length;j++){var cs=tb.rows[j].cells;for(k=0;k<cs.length;k++)if(!cs[k].classList.contains("acn-col")&&unidadDe(limpio(cs[k])))cs[k].classList.add("un");}
+  for(j=0;j<tb.rows.length;j++){var cs=tb.rows[j].cells;if(!ap.hasAttribute("data-vel"))for(k=0;k<cs.length;k++)if(!cs[k].classList.contains("acn-col")&&unidadDe(limpio(cs[k])))cs[k].classList.add("un");}
   var hd=t.tHead;if(!hd||hd.rows.length!==1)continue;var cab=hd.rows[0],ref=posic(cab),n=0;
   for(j=0;j<tb.rows.length;j++)if(posic(tb.rows[j])===ref)n++;
   if(n<3)continue;
