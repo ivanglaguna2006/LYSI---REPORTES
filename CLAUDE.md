@@ -40,6 +40,13 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   contraseña (`adm.claves.velocidades`) para las dos cajas; permisos en `adm.usuarios`: `velocidades_control`
   y `velocidades_descargos`. Con su mail, Descargos no puede descifrar los eventos. `info.velocidades` lleva la
   lista de semanas cargadas (lunes ISO) para el tablero del inicio.
+- **Equipo recordado** (decisión de Ivo): la primera vez en cada computadora o celular se entra con mail + contraseña;
+  después alcanza con el mail. El navegador guarda la llave del informe (no la contraseña) en `localStorage`
+  (`lysi-velocidades-equipo`, por hash de mail); deja de servir cuando cambia la contraseña del informe (rota la
+  maestra) y la tarjeta tiene «Olvidar este equipo». Solo Velocidades: Combustible y Mantenimiento piden siempre.
+- **Llave de carga** (`llave-carga-velocidades.txt`, en `Escritorio\LYSI\VELOCIDADES` de Ivo): `{kb, mv}` para sumar
+  semanas sin la contraseña de administración (`LYSI_LLAVE_VEL=<ruta>`). No cambia accesos ni Administración. Se baja
+  de nuevo desde Administración («Bajar la llave de carga») cuando cambia la contraseña del informe.
 - Lo que escriben las compañeras (control, OK, resumen, descargos) va al repositorio privado de las acciones
   (`adm.acciones`), en archivos propios cifrados con `kc` (control) y `kd` (descargos). Por eso la conexión de
   Acciones tiene que estar configurada antes de la primera carga.
@@ -55,9 +62,9 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
    flota y móvil vacíos, Generar Informe → Exportar a Excel. Baja solo a Descargas como
    `DetInfracciones-AAAA-MM-DD-ADMIN.xlsx` (fecha de descarga). Guardar una copia en
    `Escritorio\LYSI\VELOCIDADES\Semana AAAA-MM-DD al AAAA-MM-DD.xlsx` (carpeta de Ivo para los exports).
-3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_velocidades.py <export.xlsx> --semana AAAA-MM-DD`
-   (el lunes). Sin `--semana` el archivo se reparte por semana (historia). La primera vez agregar
-   `LYSI_VELOCIDADES='<contraseña del informe>'`.
+3. Control, sin publicar: `LYSI_LLAVE_VEL=<ruta de la llave> python3 cargar_velocidades.py <export.xlsx> --semana AAAA-MM-DD`
+   (el lunes; la llave se toma de la carpeta de Ivo con las herramientas de su PC). Sin `--semana` el archivo se reparte
+   por semana (historia). Para cambiar mails o la contraseña del informe se usa `LYSI_ADMIN` (+ `LYSI_VELOCIDADES`).
 4. Mostrarle el control a Ivo (eventos por nivel, +80 por chofer, datos raros) y **esperar su OK**. Sin OK no se publica.
 5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`. Después avisar por mail a las compañeras
    (Gmail de Ivo): solo que hay una semana nueva y cuántos +80 tiene, con el link a la app; sin nombres ni detalles.

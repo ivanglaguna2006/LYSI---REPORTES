@@ -283,10 +283,10 @@ PUERTA_VELOCIDADES = r"""<div class="puerta"><div class="pc"><span class="ico"><
 <span class="per" id="per-velocidades" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span></span></span></div></div>
 <div class="fm" data-caja="velocidades" data-nombre="Informe de velocidades" id="fm-velocidades" hidden><label for="ml-velocidades" class="lml" hidden>Tu mail</label>
 <div class="campo campo-ml" hidden><input id="ml-velocidades" type="email" inputmode="email" placeholder="Tu mail habilitado" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore></div>
-<label for="pw-velocidades">Contraseña del reporte</label>
+<label for="pw-velocidades" id="lbl-pw-velocidades">Contraseña del reporte <small class="vel-una">(solo la primera vez en este equipo)</small></label>
 <div class="campo"><input id="pw-velocidades" type="password" placeholder="Ingresá tu contraseña" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-bwignore><button type="button" class="ojo" aria-label="Mostrar la contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
 <button type="button" class="entrar">Acceder al reporte <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button></div><span class="pronto" id="pronto-velocidades">En preparación</span>
-<p class="msj" id="msj-velocidades" role="status"></p></div>"""
+<p class="msj" id="msj-velocidades" role="status"></p><button type="button" class="vel-olv" id="vel-olvidar" hidden>Olvidar este equipo</button></div>"""
 
 # Herramienta: procesa archivos en el navegador, no es un reporte con contraseña.
 HERRAMIENTA_RENPRE = r"""<div class="puerta herr"><div class="pc"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5l-5-5Z"/><path d="M14 3.5v5h5M8.5 12.5h7M8.5 16h4"/><path d="M15.5 17.5l1.6 1.6 3.2-3.4"/></svg></span><div><h3>Declaraciones RENPRE</h3><p>Procesador de las declaraciones para el Registro Nacional de Precursores Químicos.</p>
@@ -576,9 +576,9 @@ document.addEventListener("click",function(ev){var c=ev.target.closest&&ev.targe
  // las secciones se recorren sin ensuciar la dirección ni el botón «Atrás»
  var a=c(".subnav a");if(a){var s=document.getElementById((a.getAttribute("href")||"").slice(1));if(s){ev.preventDefault();s.scrollIntoView({block:"start",behavior:QUIETO?"auto":"smooth"});enfocar(s.querySelector("h2"));}return;}
  if(c(".saltar")){ev.preventDefault();enfocar(cont);}});
-function puerta(inp,btn,msj,accion,ml){
+function puerta(inp,btn,msj,accion,ml,recordado){
  function mal(t,inv){msj.style.color="";msj.textContent=t;if(inv)inp.setAttribute("aria-invalid","true");}
- function entrar(){if(btn.disabled)return;var pw=(inp.value||"").trim(),mail=ml?mailPlano(ml.value):"";if(!pw){mal("Escribí la contraseña.",true);inp.focus();return;}
+ function entrar(){if(btn.disabled)return;var pw=(inp.value||"").trim(),mail=ml?mailPlano(ml.value):"";if(!pw&&!(recordado&&recordado(mail))){mal(recordado?"Escribí la contraseña: es la primera vez que entrás desde este equipo.":"Escribí la contraseña.",true);inp.focus();return;}
   if(ml&&!ml.parentNode.hidden&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){mal("Escribí tu mail habilitado.");ml.focus();return;}
   inp.removeAttribute("aria-invalid");btn.disabled=true;msj.style.color="var(--tx2)";msj.textContent="Abriendo…";
   // la cisterna tapa la pantalla mientras se abre el informe
@@ -591,6 +591,7 @@ function puerta(inp,btn,msj,accion,ml){
      if(m==="clave"){mal("Mail o contraseña incorrectos. Probá de nuevo.",true);inp.select();}
      else if(m==="mail"){mal("Mail o contraseña incorrectos. Probá de nuevo.",true);inp.select();}
      else if(m==="sin datos"){mal("Todavía no se pudieron cargar los reportes. Tocá «Reintentar» al pie de la página.");}
+     else if(m==="recordar"){mal("Hace falta volver a poner la contraseña en este equipo (cambió desde la última vez).",true);inp.focus();}
      else if(m==="viejo"){mal("Tu navegador es antiguo para este reporte. Actualizalo o abrilo con Chrome, Edge o Safari al día.");}
      else{mal("No se pudo abrir el reporte ("+(m||err)+"). Recargá la página y probá de nuevo.");}});},40);}
  if(msj.id)inp.setAttribute("aria-describedby",msj.id);

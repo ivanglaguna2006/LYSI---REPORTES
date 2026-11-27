@@ -35,6 +35,8 @@ td.lug{white-space:normal;min-width:220px;max-width:420px;color:var(--tx2);font-
 .vel-bar .vt{color:var(--tx2);font-size:14px;flex:1;min-width:200px}
 .vel-sin{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 0}
 .vel-sin .kpi .kv{font-size:30px}
+.vel-una{font-weight:400;color:var(--tx2);font-size:.88em}
+.vel-olv{background:none;border:0;padding:0;margin:6px 0 0;color:var(--tx2);font:13.5px var(--cu);text-decoration:underline;cursor:pointer}
 """
 
 HTML_ADM = r"""<section id="vel-adm"><h2>Informe de velocidades</h2>
@@ -133,15 +135,29 @@ function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",pa
 function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;
  el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");
  if(bar)bar.innerHTML='<span class="vt">'+(VEL.ed?"":"El control con tacógrafos se habilita en el próximo paso.")+"</span>";});}
+// Equipo recordado: después de entrar una vez con mail + contraseña, este navegador guarda la llave del informe
+// (no la contraseña) y alcanza con el mail. Deja de servir cuando cambia la contraseña (rota la maestra).
+var VEL_REC="lysi-velocidades-equipo";
+function velRec(){try{return JSON.parse(localStorage.getItem(VEL_REC)||"{}")||{};}catch(e){return {};}}
+function velRecGuardar(r){try{if(Object.keys(r).length)localStorage.setItem(VEL_REC,JSON.stringify(r));else localStorage.removeItem(VEL_REC);}catch(e){}}
+function velRecordado(mail){return !!velRec()[idMail(mailPlano(mail))];}
+function velRecordar(mail,caja,k){if(!(k instanceof Uint8Array))return;var r=velRec();r[idMail(mail)]={c:caja,k:a64(k)};velRecGuardar(r);pintarOlvidar();}
+function pintarOlvidar(){var b=$("vel-olvidar");if(b)b.hidden=!Object.keys(velRec()).length;}
+function velAbrirCaja(caja,mail,pw){
+ if(pw)return abrirReporte(LYSI,caja,mail,pw).then(function(r){velRecordar(mail,caja,r.k);return r;});
+ var x=velRec()[idMail(mail)];if(!x||x.c!==caja)return Promise.reject(new Error("clave"));var k=b64(x.k);
+ return abrir(LYSI.cajas[caja],k).then(function(h){return{h:h,k:k};},function(e){if(e&&e.message==="clave"){var r=velRec();delete r[idMail(mail)];velRecGuardar(r);pintarOlvidar();throw new Error("recordar");}throw e;});}
 function abrirVel(fm,pw,mail){var accC=LYSI.accesos&&LYSI.accesos.velocidades,accD=LYSI.accesos&&LYSI.accesos.vel_descargos,id=idMail(mail);
  if(!LYSI.cajas||!LYSI.cajas.velocidades)return Promise.reject(new Error("todavía no hay reportes publicados"));
- if(accC&&accC[id])return abrirReporte(LYSI,"velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
+ if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
   verReporte(velHtml(d,VEL.ed),"Informe de velocidades",false);velPintarEstados();actividad();});
- if(accD&&accD[id])return abrirReporte(LYSI,"vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
+ if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
   verReporte('<template data-tabs></template><div data-inicio="vd0"></div><article class="apartado" id="vd0"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header></article>',"Informe de velocidades · Descargos",false);actividad();});
  return Promise.reject(new Error("mail"));}
 (function(){var fm=document.querySelector('[data-caja="velocidades"]');if(!fm)return;
- puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"));})();
+ puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"),velRecordado);
+ $("vel-olvidar").addEventListener("click",function(){velRecGuardar({});pintarOlvidar();var m=$("msj-velocidades");m.style.color="var(--tx2)";m.textContent="Listo: este equipo ya no entra solo con el mail.";});
+ pintarOlvidar();})();
 // Tarjeta del inicio: aparece cuando hay una caja publicada; muestra la última semana cargada.
 function pintarVel(){var hay=!!(LYSI.cajas&&LYSI.cajas.velocidades),inf=(LYSI.info||{}).velocidades,pr=$("pronto-velocidades"),fmv=$("fm-velocidades");if(!pr||!fmv)return;
  fmv.hidden=!hay;pr.hidden=hay;pr.textContent=CARGADO?"En preparación":(FALLO?"Sin cargar":"Cargando…");
