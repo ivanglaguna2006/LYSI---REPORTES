@@ -58,9 +58,21 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
 - **Llave de carga** (`llave-carga-velocidades.txt`, en `Escritorio\LYSI\VELOCIDADES` de Ivo): `{kb, mv}` para sumar
   semanas sin la contraseña de administración (`LYSI_LLAVE_VEL=<ruta>`). No cambia accesos ni Administración. Se baja
   de nuevo desde Administración («Bajar la llave de carga») cuando cambia la contraseña del informe.
-- Lo que escriben las compañeras (control, OK, resumen, descargos) va al repositorio privado de las acciones
-  (`adm.acciones`), en archivos propios cifrados con `kc` (control) y `kd` (descargos). Por eso la conexión de
-  Acciones tiene que estar configurada antes de la primera carga.
+- Lo que escriben las compañeras va al repositorio privado de las acciones (`adm.acciones`), en dos archivos propios:
+  `velocidades-control.json` (cifrado con `kc`: disco y detalle por evento `ev[clave]`, nota de la semana, `ok`,
+  reaperturas `reab`, resumen `res` con `filas`, `quitados` y `enviado`) y `velocidades-descargos.json` (cifrado con
+  `kd`: por semana `enviado`, `filas` con estado/fecha/resultado por chofer, `retirado` si Control reabrió). Cada
+  registro lleva `por`/`en` y lo anterior pasa a `hist`: nada se borra. Cada escritura relee antes de guardar
+  (`vcEscribir`, reintenta si dos guardan a la vez). Código en `motor/velapp.py` (funciones `vc*`).
+- Circuito en la app: Laura marca Disco tacógrafo (Coincide / No coincide / Sin disco / Disco ilegible; detalle
+  obligatorio si no es Coincide) en cada +80 y en las unidades top; «Informe controlado» se habilita cuando todos los +80
+  tienen resultado y bloquea. Se arma la propuesta de resumen con los +80 Coincide (prioridad por chofer con
+  `PARAMETROS`, reincidente = Coincide en las N semanas anteriores; «Sin disco» aparte); Laura cambia prioridad/acción,
+  saca o agrega choferes con motivo, nota, y «Enviar a Descargos». Natalia ve la lista por semana (con días, velocidades,
+  lugares, nota de Control y antecedentes) y registra Estado (Pendiente / En curso / Cerrado), fecha y resultado; todos
+  en Cerrado = semana Cerrada. Administración = mail con los dos permisos (Ivo): reabre con motivo («Reabrir el control»
+  o «Reabrir el resumen»; Natalia ve «En revisión por Control» hasta que se reenvía, y se conservan sus estados).
+  Estados: En control → Controlado → Enviado a descargos → Cerrada.
 - Las dos maestras rotan en cada publicación (`velSellar` en la app, `V.sellar` en Python); `publicar()` de
   Combustible también las re-sella y re-envuelve los accesos, así que un mail nuevo con permiso entra al publicar.
 - Parámetros de prioridad (`V.PARAMETROS`: alta > 90 km/h o reincidente; preventivo = un solo +80 de hasta 81 km/h;

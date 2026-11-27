@@ -614,7 +614,7 @@ function vigilar(){if(TIM)return;TIM=setInterval(function(){if(vencida())expirar
 
 ["click","keydown","scroll","touchstart","pointermove"].forEach(function(ev){document.addEventListener(ev,function(){if(acceso.hidden)ULT=Date.now();},{passive:true});});
 vigilar();
-function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;VEL=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
+function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;VEL=null;VC=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
  // al cerrar no queda ninguna contraseña ni el token escritos en la página
  ["cl-comb","cl-gas","cl-vel","cl-adm","gh-t","ac-t","us-mail","gas-arch","vel-arch","herr-rem","herr-dec"].forEach(function(k){var x=$(k);if(x)try{x.value="";}catch(e){}});GAS=[];NUEVAS={};
  document.title=TITULO;window.scrollTo(0,0);var o=ORIGEN&&ORIGEN.querySelector(".entrar");ORIGEN=null;if(o)try{o.focus({preventScroll:true});}catch(e){}}
@@ -659,7 +659,9 @@ function armarZip(files){return Promise.all(files.map(function(f){return comprim
  var cs=0;cen.forEach(function(e){cs+=e.length;});var fin=new Uint8Array(22),q=new DataView(fin.buffer);q.setUint32(0,0x06054b50,true);q.setUint16(8,files.length,true);q.setUint16(10,files.length,true);q.setUint32(12,cs,true);q.setUint32(16,off,true);
  return new Blob(parts.concat(cen,[fin]),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});});}
 function xesc(t){return String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-function limpio(el){return (el.textContent||"").replace(/[ \t\r\n]+/g," ").replace(/^ +| +$/g,"");}
+function limpio(el){if(el.querySelector&&el.querySelector("select,input,textarea,button")){var c=el.cloneNode(true),src=el.querySelectorAll("select,input,textarea,button"),dst=c.querySelectorAll("select,input,textarea,button"),i;
+  for(i=0;i<src.length;i++){var x=src[i],v=x.tagName==="BUTTON"?"":x.tagName==="SELECT"?((x.selectedOptions&&x.selectedOptions[0])||{}).text||"":x.value||"";dst[i].parentNode.replaceChild(document.createTextNode(v),dst[i]);}el=c;}
+ return (el.textContent||"").replace(/[ \t\r\n]+/g," ").replace(/^ +| +$/g,"");}
 // Texto de pantalla a número de Excel: miles con punto o espacio fino, decimales con coma, $ y %.
 function numero(t){var x=t.replace(/[  ]/g,"").replace(/−/g,"-"),pct=false,mon=false;
  if(!/^[+-]?\$?[+-]?\d[\d.]*(,\d+)?%?$/.test(x))return null;

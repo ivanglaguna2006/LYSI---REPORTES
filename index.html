@@ -470,6 +470,24 @@ td.vel-dias{white-space:normal;min-width:170px;max-width:320px;font-size:13px;li
 .vel-mods{display:grid;gap:12px;margin:12px 0}
 .vel-mod{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;border:1px solid var(--ln);border-radius:10px;padding:14px 18px;background:#fff}
 .vel-mod p{margin:4px 0 0;color:var(--tx2);font-size:14px;max-width:70ch}
+.vel-prog{font-size:15.5px;margin:6px 0 12px}
+.vel-lbl{display:block;font-weight:600;margin:10px 0 4px}.vel-lbl small{font-weight:400;color:var(--tx2)}
+.vel-ta{width:100%;max-width:820px;min-height:70px;font:14.5px var(--cu);border:1px solid #B7BBB1;border-radius:6px;padding:8px 10px}
+.vel-reab,.vel-quitar,.vel-agr{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vel-reab input,.vel-quitar input,.vel-agr input,.vel-agr select{font:14px var(--cu);border:1px solid #B7BBB1;border-radius:5px;padding:4px 7px}
+.vel-reab input[aria-invalid=true],.vel-quitar input[aria-invalid=true],.vel-agr input[aria-invalid=true]{border-color:#C62828;background:#FFF5F4}
+.vel-agr{margin:16px 0 4px}.vel-agr label{font-weight:600}
+.vel-quitar input{width:110px}
+.vel-ok.env{background:#E8EEF5;color:#274562}
+.vel-nota.err{color:#8A1F11}
+td.vel-c input[type=date]{width:150px}
+table.vd-tab td.vel-c input[type=text]{width:170px}
+table.vd-tab td.vd-exc{min-width:230px}
+table.vd-tab td:first-child{min-width:150px;max-width:230px}
+table.vd-tab td.vel-c select{max-width:120px}
+.vd-sem{margin-top:20px}
+#vc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;background:#1A1A1A;color:#fff;border-radius:8px;padding:9px 16px;font:500 14.5px var(--cu);box-shadow:0 4px 18px rgba(0,0,0,.18)}
+#vc-toast.err{background:#8A1F11}
 .vel-olv{background:none;border:0;padding:0;margin:6px 0 0;color:var(--tx2);font:13.5px var(--cu);text-decoration:underline;cursor:pointer}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg" viewBox="0 0 960 920"><path fill="currentColor" fill-rule="evenodd" d="M385 689C384 688 385 686 392 673C395 669 398 663 400 660C411 640 437 601 439 600C440 600 449 600 484 600C538 600 545 599 558 597C611 588 642 548 629 500C625 484 615 468 602 456C597 453 598 452 611 446C638 435 667 429 693 429C702 429 701 428 706 438C724 476 730 519 721 560C707 622 654 670 585 683C582 684 580 684 579 684C569 686 547 689 529 689C513 690 386 690 385 689ZM118 587C118 587 118 531 118 462C118 394 118 271 118 188C118 38 118 38 119 37C120 36 215 36 216 38C217 38 217 477 216 480C216 480 213 484 209 488C178 517 152 546 126 580C120 588 119 588 119 588C118 588 118 588 118 587ZM520 410C512 405 512 405 528 400C544 394 555 391 573 388C586 385 592 384 604 383C615 382 616 382 617 382C617 382 617 383 616 383C615 383 606 385 603 386C580 390 561 396 546 402C544 403 541 404 538 405C535 406 531 408 529 409C524 411 524 411 520 410ZM406 356C384 343 372 335 356 320C333 298 313 267 306 238C284 151 336 68 427 45C442 41 453 39 472 37C484 36 691 36 692 38C693 39 693 126 692 127C691 128 691 128 587 128C472 128 474 128 462 130C412 138 386 175 400 216C406 235 422 252 447 266C449 267 453 269 454 270C457 271 473 280 489 288C494 290 508 298 520 304C568 328 564 325 549 326C544 326 538 327 536 327C533 328 528 328 525 329C493 332 451 343 416 356C411 358 410 358 406 356Z"/><path fill="#94C337" fill-rule="evenodd" d="M291 897C289 896 283 886 278 880C277 878 274 874 273 872C271 870 269 867 269 866C268 865 266 863 266 862C264 860 263 858 262 856C260 854 257 850 255 846C252 843 250 839 250 838C249 837 248 836 247 835C247 834 244 831 242 827C238 821 235 817 231 811C230 810 227 806 225 802C222 799 220 795 219 793C216 790 216 789 217 786C218 784 219 780 220 778C220 777 221 775 222 773C222 772 223 770 224 769C224 768 225 766 225 765C226 764 226 763 226 763C226 763 227 761 228 759C228 757 230 754 230 753C231 751 232 748 234 746C240 732 244 724 246 719C250 711 254 704 256 701C257 699 259 695 260 692C262 688 264 686 264 685C264 684 266 682 267 680C268 678 270 675 271 673C272 671 274 668 275 666C276 664 277 663 277 662C278 662 278 660 279 658C280 657 282 653 284 650C286 647 289 643 289 642C293 637 309 613 314 605C318 600 333 580 337 575C338 573 340 571 341 570C342 568 344 566 345 564C347 563 348 561 349 560C350 559 352 557 354 554C356 552 358 549 359 548C361 546 366 541 370 536C372 535 375 531 378 528C392 513 406 499 416 491C418 489 421 486 422 485C423 484 426 482 428 480C429 479 433 476 436 474C450 463 462 454 475 446C477 444 480 442 482 441C483 440 486 439 487 438C488 438 491 436 493 435C497 433 500 431 508 427C511 425 527 417 530 416C531 415 534 414 537 413C540 412 543 410 544 410C545 409 548 408 550 408C552 407 554 406 556 406C557 405 559 404 561 404C562 403 565 402 566 402C568 401 570 401 572 400C573 400 576 399 576 399C580 398 588 395 594 394C596 394 598 393 600 393C601 393 604 392 606 392C609 391 611 391 612 390C613 390 615 390 616 390C618 390 626 389 628 389C635 387 678 387 686 389C687 389 692 390 695 390C696 390 698 390 700 391C702 391 705 392 707 392C710 393 715 394 719 394C721 395 727 396 728 397C728 397 729 397 730 398C732 398 734 399 737 400C739 400 742 401 744 402C746 402 748 403 750 404C752 405 755 406 757 407C764 410 780 417 785 420C786 421 789 422 791 423C796 426 811 436 817 440C819 442 822 444 824 445C826 447 830 450 838 458C849 467 868 486 875 494C876 496 878 498 879 499C882 503 888 510 890 511C890 512 892 514 893 516C894 517 896 520 897 522C899 523 900 526 901 527C903 529 908 536 912 542C913 544 915 547 916 548C918 551 919 553 919 554C919 555 914 550 910 545C909 543 906 540 901 534C888 517 869 498 852 483C850 482 848 480 847 480C847 479 845 478 843 476C841 475 838 472 835 470C833 469 829 466 828 465C824 462 818 459 808 453C800 448 787 441 784 440C783 440 782 440 781 439C780 439 779 438 778 438C777 438 775 437 774 436C772 436 770 435 768 434C767 434 764 433 762 432C754 430 745 427 740 426C739 426 736 426 735 425C733 425 730 424 724 424C723 424 721 423 719 423C711 421 681 422 672 423C670 423 667 424 665 424C662 424 659 425 658 425C656 426 654 426 652 426C651 427 649 427 648 427C648 428 646 428 644 428C643 428 640 429 637 430C635 431 632 432 631 432C629 432 628 433 627 433C626 434 623 435 621 436C618 436 615 438 614 438C612 439 610 440 608 441C597 445 576 456 563 465C548 475 544 478 532 488C531 489 528 491 527 492C515 502 493 524 482 536C480 539 476 542 475 544C474 545 471 548 469 551C467 553 464 556 463 558C461 560 458 564 456 566C455 568 452 571 451 572C447 578 441 586 438 589C437 591 436 593 435 594C434 595 431 600 421 614C416 622 414 625 410 630C410 631 407 635 406 638C404 640 402 643 402 643C401 645 395 655 393 658C391 661 390 664 388 668C385 673 383 677 381 680C380 682 377 686 376 690C374 693 372 696 371 697C368 703 344 750 344 752C344 752 342 756 340 760C338 765 336 769 336 770C336 770 335 772 334 775C333 777 332 780 331 782C331 783 330 784 329 786C329 787 328 788 328 789C328 790 327 792 326 794C325 796 324 798 324 799C324 799 324 800 323 801C323 802 322 804 322 804C322 805 321 807 320 809C320 811 318 814 317 817C316 820 315 824 314 825C314 827 313 830 312 831C312 832 311 834 311 834C311 835 310 836 310 836C310 837 310 838 310 839C308 844 305 854 304 857C304 858 303 860 303 861C303 861 302 863 302 865C301 868 298 879 297 883C297 884 297 886 296 887C296 888 296 890 296 891C295 893 295 894 294 895C294 898 292 899 291 897ZM177 736C177 735 175 733 174 730C172 728 170 726 170 725C168 721 163 714 162 712C161 711 157 705 152 698C147 691 142 682 139 679C137 676 134 671 132 668C128 663 126 660 123 654C120 650 107 631 104 627C102 623 101 625 116 604C118 601 122 596 123 594C125 591 128 588 129 586C131 584 133 582 134 580C137 576 139 573 142 570C143 568 146 565 147 563C149 561 152 558 153 556C155 554 158 551 160 548C162 545 164 543 164 543C164 543 166 542 168 540C180 525 204 501 219 487C230 477 232 476 234 473C236 472 238 470 240 469C242 467 245 465 247 463C249 461 253 458 256 456C258 454 261 451 262 450C263 450 267 447 271 444C275 441 280 437 283 435C285 434 288 431 290 430C294 427 315 413 321 410C323 409 326 406 329 405C332 404 335 402 336 401C337 400 340 398 343 397C347 394 376 380 382 377C384 376 387 375 389 374C392 373 394 372 395 372C396 371 397 370 399 370C404 368 407 366 412 365C414 364 418 362 421 361C423 360 427 359 429 358C431 358 435 356 437 356C439 355 442 354 443 354C444 354 446 353 447 353C449 352 455 350 456 350C457 350 459 349 462 348C464 348 467 347 469 346C476 345 480 344 483 343C485 342 487 342 488 342C488 342 490 342 492 341C497 340 504 338 508 338C510 338 513 337 514 337C516 337 518 336 520 336C522 336 525 335 527 335C529 335 533 334 536 334C540 334 544 333 545 333C554 332 554 332 584 332C609 332 613 332 615 332C619 333 620 333 627 334C630 334 635 335 636 335C638 335 641 336 643 336C645 336 647 336 648 337C649 337 651 338 653 338C655 338 657 338 659 339C660 339 663 340 664 340C666 340 668 341 670 341C671 341 674 342 676 343C679 343 682 344 683 344C684 345 687 345 688 346C691 346 696 348 699 349C700 350 704 351 707 352C713 354 722 357 732 361C735 362 738 364 738 364C742 365 773 382 776 384C777 385 778 386 778 386C782 388 801 401 806 405C807 406 809 408 810 408C812 409 814 411 815 412C816 413 818 415 820 416C821 417 824 420 826 422C828 424 831 427 833 428C835 430 848 443 852 448C854 449 856 452 857 453C860 456 864 461 866 464C867 464 869 467 871 469C874 474 881 483 884 487C885 489 886 491 887 492C888 492 889 495 890 496C891 498 893 502 895 504C899 510 903 517 905 522C906 524 908 526 908 527C910 529 914 537 914 537C914 539 912 538 910 535C908 531 903 522 902 521C902 520 901 519 900 518C899 517 897 513 894 510C892 507 890 503 889 502C888 502 887 499 885 497C884 496 882 493 880 491C879 490 876 486 874 484C873 482 869 478 867 476C861 469 847 455 842 450C838 446 834 443 831 441C830 440 828 438 826 437C824 435 818 430 811 425C805 421 793 413 787 410C772 402 771 401 769 400C768 400 766 399 764 398C762 397 760 396 759 396C758 395 755 394 753 394C746 391 735 387 732 386C730 386 729 385 728 385C728 385 727 385 725 384C724 384 722 384 721 383C720 383 718 382 717 382C716 382 714 381 713 381C712 381 710 380 708 380C707 380 705 380 704 379C703 379 700 378 699 378C696 378 694 378 689 377C688 377 684 376 682 376C679 376 675 375 673 375C659 374 618 374 610 375C609 376 606 376 604 376C600 376 596 377 592 378C590 378 588 378 588 378C586 378 580 379 568 382C564 382 561 383 546 387C543 388 537 390 526 394C520 396 512 398 510 399C508 400 507 400 507 400C507 400 505 401 503 402C501 403 499 404 498 404C497 404 495 405 494 406C492 407 490 408 489 408C488 408 483 411 478 413C473 415 468 417 468 417C468 417 444 430 441 432C440 432 439 433 437 434C435 435 416 446 412 449C411 450 410 451 409 451C406 453 405 454 400 458C397 460 392 463 390 464C387 466 384 468 382 470C381 471 378 473 376 474C374 476 371 478 369 480C368 481 365 483 364 484C362 485 359 488 357 490C355 492 352 494 352 494C350 495 349 497 340 504C327 516 302 541 294 550C293 552 291 554 289 556C288 558 285 561 284 562C283 564 281 566 280 566C276 571 275 573 273 575C272 577 270 579 269 581C262 590 251 604 241 620C237 625 234 631 232 632C231 634 230 636 229 637C226 643 221 651 216 660C207 676 206 680 200 693C196 701 195 703 193 707C193 708 192 710 191 711C191 712 190 715 189 717C186 726 181 736 181 737C180 738 178 737 177 736Z"/></symbol></svg>
@@ -871,7 +889,7 @@ function vigilar(){if(TIM)return;TIM=setInterval(function(){if(vencida())expirar
 
 ["click","keydown","scroll","touchstart","pointermove"].forEach(function(ev){document.addEventListener(ev,function(){if(acceso.hidden)ULT=Date.now();},{passive:true});});
 vigilar();
-function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;VEL=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
+function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;VEL=null;VC=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
  // al cerrar no queda ninguna contraseña ni el token escritos en la página
  ["cl-comb","cl-gas","cl-vel","cl-adm","gh-t","ac-t","us-mail","gas-arch","vel-arch","herr-rem","herr-dec"].forEach(function(k){var x=$(k);if(x)try{x.value="";}catch(e){}});GAS=[];NUEVAS={};
  document.title=TITULO;window.scrollTo(0,0);var o=ORIGEN&&ORIGEN.querySelector(".entrar");ORIGEN=null;if(o)try{o.focus({preventScroll:true});}catch(e){}}
@@ -916,7 +934,9 @@ function armarZip(files){return Promise.all(files.map(function(f){return comprim
  var cs=0;cen.forEach(function(e){cs+=e.length;});var fin=new Uint8Array(22),q=new DataView(fin.buffer);q.setUint32(0,0x06054b50,true);q.setUint16(8,files.length,true);q.setUint16(10,files.length,true);q.setUint32(12,cs,true);q.setUint32(16,off,true);
  return new Blob(parts.concat(cen,[fin]),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});});}
 function xesc(t){return String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-function limpio(el){return (el.textContent||"").replace(/[ \t\r\n]+/g," ").replace(/^ +| +$/g,"");}
+function limpio(el){if(el.querySelector&&el.querySelector("select,input,textarea,button")){var c=el.cloneNode(true),src=el.querySelectorAll("select,input,textarea,button"),dst=c.querySelectorAll("select,input,textarea,button"),i;
+  for(i=0;i<src.length;i++){var x=src[i],v=x.tagName==="BUTTON"?"":x.tagName==="SELECT"?((x.selectedOptions&&x.selectedOptions[0])||{}).text||"":x.value||"";dst[i].parentNode.replaceChild(document.createTextNode(v),dst[i]);}el=c;}
+ return (el.textContent||"").replace(/[ \t\r\n]+/g," ").replace(/^ +| +$/g,"");}
 // Texto de pantalla a número de Excel: miles con punto o espacio fino, decimales con coma, $ y %.
 function numero(t){var x=t.replace(/[  ]/g,"").replace(/−/g,"-"),pct=false,mon=false;
  if(!/^[+-]?\$?[+-]?\d[\d.]*(,\d+)?%?$/.test(x))return null;
@@ -1585,7 +1605,8 @@ function velSemanaHtml(d,s,ed){var w=d.semanas[s],c=w.cuenta,a=w.cuenta_ant,pid=
   +'<div class="kpi"><div class="kv">'+r["80_bajo"].length+'</div><div class="kl">+80 con vel. máx. de 80 o menos</div><div class="kn">'+(r["80_bajo"].length?esc(r["80_bajo"].map(function(e){return e.m+" "+velHora(e.f)+" ("+e.v+" km/h)";}).join(", ")):"—")+"</div></div>"
   +'<div class="kpi"><div class="kv">'+r.sin_eventos.length+'</div><div class="kl">unidades sin eventos esta semana</div><div class="kn">'+(a?(r.sin_eventos.length?"Tenían la semana anterior: "+esc(r.sin_eventos.map(function(x){return x.movil+" ("+x.eventos_ant+")";}).join(", ")):"—"):"sin semana anterior cargada")+"</div></div></div>";
  h+='<p class="vel-nota">Nada de esto se corrige: queda como vino de Filarus, marcado para que se revise.</p></section>';
- h+='<div class="vel-bar" id="'+pid+'-bar"></div></article>';return h;}
+ if(ed)h+='<section id="'+pid+'-ctls"><h2>Control de la semana</h2><div id="'+pid+'-ctl"><p class="vel-nota">Leyendo el control guardado…</p></div></section><section id="'+pid+'-res" hidden><h2>Resumen de prioridades</h2><div id="'+pid+'-resc"></div></section>';
+ h+="</article>";return h;}
 // ── Historial: ranking de choferes por mes y por año (primero +80, después +60 y +40) ──
 function velVarM(a,b){if(b==null)return'<div class="kn">sin mes anterior cargado</div>';var dd=a-b;return'<div class="kn">mes anterior: '+num(b)+(dd?" ("+(dd>0?"+":"−")+num(Math.abs(dd))+")":"")+"</div>";}
 var VEL_DIAS_SEM=["dom","lun","mar","mié","jue","vie","sáb"];
@@ -1645,9 +1666,8 @@ function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",pa
   partes+='<article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(d.modelos)+"</section></article>";}
  if(!ss.length)return'<template data-tabs></template><div data-inicio=""></div><article class="apartado" id="v0"><header class="aph"><h1>Informe de velocidades</h1><p>Todavía no hay ninguna semana cargada.</p></header></article>';
  return'<template data-tabs>'+tabs+'</template><div data-inicio="v'+ss[0].replace(/-/g,"")+'"></div>'+partes;}
-function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;
- el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");
- if(bar)bar.innerHTML='<span class="vt">'+(VEL.ed?"":"El control con tacógrafos se habilita en el próximo paso.")+"</span>";});}
+function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est");if(!el)return;
+ el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");});}
 // Equipo recordado: después de entrar una vez con mail + contraseña, este navegador guarda la llave del informe
 // (no la contraseña) y alcanza con el mail. Deja de servir cuando cambia la contraseña (rota la maestra).
 var VEL_REC="lysi-velocidades-equipo";
@@ -1662,10 +1682,11 @@ function velAbrirCaja(caja,mail,pw){
  return abrir(LYSI.cajas[caja],k).then(function(h){return{h:h,k:k};},function(e){if(e&&e.message==="clave"){var r=velRec();delete r[idMail(mail)];velRecGuardar(r);pintarOlvidar();throw new Error("recordar");}throw e;});}
 function abrirVel(fm,pw,mail){var accC=LYSI.accesos&&LYSI.accesos.velocidades,accD=LYSI.accesos&&LYSI.accesos.vel_descargos,id=idMail(mail);
  if(!LYSI.cajas||!LYSI.cajas.velocidades)return Promise.reject(new Error("todavía no hay reportes publicados"));
- if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
-  verReporte(velHtml(d,VEL.ed),"Informe de velocidades",false);velPintarEstados();actividad();});
- if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
-  verReporte('<template data-tabs><button type="button" data-ir="vd0">Descargos</button><button type="button" data-ir="vmod">Modelos de descargo</button></template><div data-inicio="vd0"></div><article class="apartado" id="vd0" data-vel="1"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header><section id="vd0-mod"><h2>Modelos de descargo</h2>'+velModelosHtml(VEL.mods)+'</section></article><article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(VEL.mods)+"</section></article>","Informe de velocidades · Descargos",false);actividad();});
+ if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mailPlano(mail),con:d.conexion,ed:!!(d.conexion&&d.conexion.t),mods:d.modelos||{}};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
+  var html=velHtml(d,VEL.ed);if(VEL.ed)html=html.replace("</template>",'<span class="sep"></span><button type="button" data-ir="vdes">Descargos</button></template>')+'<article class="apartado" id="vdes" data-ap="vdes" data-vel="1" hidden><header class="aph"><h1>Descargos</h1><p>Lo que Control envió a Descargos, semana por semana, con el estado de cada chofer.'+(vcAdmin()?"":" Solo lectura: lo completa Descargos.")+'</p></header><div id="vdes-c"><p class="vel-nota">Leyendo…</p></div></article>';
+  verReporte(html,"Informe de velocidades",false);velPintarEstados();actividad();vcIniciar();});
+ if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mailPlano(mail),con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
+  verReporte('<template data-tabs><button type="button" data-ir="vd0">Descargos</button><button type="button" data-ir="vmod">Modelos de descargo</button></template><div data-inicio="vd0"></div><article class="apartado" id="vd0" data-vel="1"><header class="aph"><h1>Descargos</h1><p>La lista de choferes que Control envía cada semana para avisar o descargar. Registrá el estado, la fecha y el resultado de cada uno: se guarda solo. Cuando todos quedan en Cerrado, la semana se cierra.</p></header><div id="vd0-c"><p class="vel-nota">Leyendo la lista…</p></div><section id="vd0-mod"><h2>Modelos de descargo</h2>'+velModelosHtml(VEL.mods)+'</section></article><article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(VEL.mods)+"</section></article>","Informe de velocidades · Descargos",false);actividad();vcIniciar();});
  return Promise.reject(new Error("mail"));}
 (function(){var fm=document.querySelector('[data-caja="velocidades"]');if(!fm)return;
  puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"),velRecordado);
@@ -1743,7 +1764,177 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
     estado(el,"Subiendo al sitio…");return subirArchivo(g,g.p||"datos.json",JSON.stringify(nuevo),"Velocidades "+generado+": "+r.nuevos+" eventos nuevos").then(function(){LYSI=nuevo;window.LYSI=nuevo;});})
   .then(function(){VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;pintarInfo();pintarGastos();pintarVelAdm();estado(el,"Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+(VS.rota?" Como cambió la contraseña del informe, bajá la llave de carga nueva.":""),"ok");})
   .catch(function(e){pintarVelAdm();estado(el,"No se pudo publicar: "+esc(String(e&&e.message==="clave"?"una llave guardada no abre lo publicado":(e&&e.message||e))),"err");});}
-window.__lysi.vel=function(){return VEL;};
+// ───────────── Control con tacógrafos, resumen de prioridades y descargos ─────────────
+// Todo lo que escriben Control y Descargos vive en el repositorio privado de las acciones, en dos archivos:
+//  velocidades-control.json   (cifrado con kc: solo Control y Administración)
+//  velocidades-descargos.json (cifrado con kd: Control, Descargos y Administración)
+// Cada cambio queda firmado (mail y fecha) y lo anterior pasa al historial del registro: nada se borra.
+var VC=null;
+var VC_ARCH={c:"velocidades-control.json",d:"velocidades-descargos.json"};
+function vcG(){return{o:VEL.con.o,r:VEL.con.r,t:VEL.con.t};}
+function vcK(t){return b64(t==="c"?VEL.con.kc:VEL.con.kd);}
+function vcAhora(){return new Date().toISOString();}
+function vcFirma(){return{por:VEL.mail,en:vcAhora()};}
+function vcFecha(s){var d=new Date(s);return s&&!isNaN(d)?("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2):"";}
+function vcQuien(m){return acnNombre(m);}
+function vcLeer(t){return ghApi(vcG(),"/contents/"+VC_ARCH[t]+"?t="+Date.now(),{cache:"no-store"}).then(function(r){
+  if(r.status===404)return{d:{v:1,semanas:{}},sha:null};if(!r.ok)throw acnFallo(r);
+  return r.json().then(function(j){if(!j.content)throw new Error("grande");var txt=new TextDecoder().decode(b64(j.content.replace(/\s/g,"")));
+   return abrir(JSON.parse(txt),vcK(t)).then(function(s){var d=JSON.parse(s);if(!d||typeof d!=="object"||!d.semanas)d={v:1,semanas:{}};return{d:d,sha:j.sha};});});});}
+// Escribe releyendo antes: si dos personas guardan a la vez, reintenta sobre lo nuevo. fn(d) devuelve false para no guardar.
+function vcEscribir(t,fn,msg){var v=VC;
+ function intento(n){return vcLeer(t).then(function(x){if(fn(x.d)===false)return x.d;
+   return cifrar(JSON.stringify(x.d),vcK(t),true).then(function(c){var b={message:msg||"Velocidades",content:a64(utf8(JSON.stringify(c)))};if(x.sha)b.sha=x.sha;
+    return ghApi(vcG(),"/contents/"+VC_ARCH[t],{method:"PUT",body:JSON.stringify(b)});}).then(function(r){
+    if(r&&(r.status===409||r.status===422)&&n<4)return intento(n+1);if(r&&!r.ok)throw acnFallo(r);if(VC===v){if(t==="c")v.ctrl=x.d;else v.desc=x.d;}return x.d;});});}
+ var pr=v.cola.then(function(){return intento(1);});v.cola=pr.catch(function(){});return pr;}
+function vcAviso(t,err){var el=$("vc-toast");if(!el){el=document.createElement("div");el.id="vc-toast";el.setAttribute("role","status");document.body.appendChild(el);}
+ el.textContent=t;el.className=err?"err":"";el.hidden=false;clearTimeout(vcAviso.t);vcAviso.t=setTimeout(function(){el.hidden=true;},err?9000:2500);}
+function vcSem(s){return(VC&&VC.ctrl&&VC.ctrl.semanas[s])||{};}
+function vcDes(s){return(VC&&VC.desc&&VC.desc.semanas[s])||null;}
+// Estado de una semana (los cinco de la especificación; «Esperando OK» es antes de publicar).
+function vcEstado(s){var C=vcSem(s),D=vcDes(s);
+ if(D&&D.enviado&&!D.retirado&&(D.filas||[]).every(function(f){return f.estado==="Cerrado";}))return["cerr","Cerrada"];
+ if(C.res&&C.res.enviado)return["env","Enviado a descargos"];
+ if(C.ok)return["ok","Controlado"];return["pend","En control"];}
+function vcAdmin(){var a=LYSI.accesos||{},id=idMail(VEL.mail);return!!(a.velocidades&&a.velocidades[id]&&a.vel_descargos&&a.vel_descargos[id]);}
+// +80 de la semana (con sus claves) y unidades top
+function vcEventos80(s){var w=VEL.d.semanas[s],o=[];(w.grupos80||[]).forEach(function(g){g.eventos.forEach(function(e){o.push({e:e,ch:g.chofer});});});return o;}
+function vcFaltan(s){var C=vcSem(s),ev=C.ev||{},f=0,det=0;vcEventos80(s).forEach(function(x){var r=ev[x.e.k];if(!r||!r.disco)f++;else if(r.disco!=="Coincide"&&!String(r.detalle||"").trim())det++;});return{sin:f,det:det,total:vcEventos80(s).length};}
+// ── Reincidencia y prioridad (mismas reglas que motor/velocidades.py) ──
+function vcPrio(n,vmax,reinc){var p=VEL.d.parametros||{};if(reinc||(vmax!=null&&vmax>p.alta_mas_de))return"Prioridad alta";if(n===1&&vmax!=null&&vmax<=p.preventivo_hasta)return"Preventivo";return"Seguimiento";}
+function vcReinc(s){var p=VEL.d.parametros||{},N=Number(p.reincidencia_semanas||4),out={},ini=new Date(s+"T12:00:00"),k;
+ for(k=1;k<=N;k++){var d=new Date(ini);d.setDate(d.getDate()-7*k);var w=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+  if(!VEL.d.semanas[w])continue;var ev=(vcSem(w).ev)||{};vcEventos80(w).forEach(function(x){if(ev[x.e.k]&&ev[x.e.k].disco==="Coincide"&&x.ch!=="Sin chofer")out[x.ch]=1;});}
+ return out;}
+function vcPropuesta(s){var C=vcSem(s),ev=C.ev||{},por={},sin={},reinc=vcReinc(s);
+ vcEventos80(s).forEach(function(x){var r=ev[x.e.k],d=r&&r.disco;if(x.ch==="Sin chofer")return;
+  if(d==="Coincide")(por[x.ch]=por[x.ch]||[]).push(x.e);else if(d==="Sin disco")(sin[x.ch]=sin[x.ch]||[]).push(x.e);});
+ function fila(ch,es,extra){var vmax=null,dmax=null,ms={};es.forEach(function(e){if(e.v!=null&&(vmax==null||e.v>vmax))vmax=e.v;if(e.s!=null&&(dmax==null||e.s>dmax))dmax=e.s;ms[e.i||e.m]=1;});
+  var sug=vcPrio(es.length,vmax,!!reinc[ch]);var f={chofer:ch,moviles:Object.keys(ms),n80:es.length,vmax:vmax,dmax:dmax,reinc:!!reinc[ch],sugerida:sug,prioridad:sug,accion:sug==="Prioridad alta"?"Descargo":"Aviso",nota:"",
+   dias:es.map(function(e){return e.f;}),ev:es.map(function(e){return{f:e.f,m:e.m,v:e.v,s:e.s,l:velLugar(e)};})};for(var k in (extra||{}))f[k]=extra[k];return f;}
+ var filas=Object.keys(por).map(function(ch){return fila(ch,por[ch]);});
+ var orden={"Prioridad alta":0,"Seguimiento":1,"Preventivo":2};filas.sort(function(a,b){return(orden[a.prioridad]-orden[b.prioridad])||((b.vmax||0)-(a.vmax||0))||a.chofer.localeCompare(b.chofer);});
+ return{filas:filas,sinDisco:Object.keys(sin).map(function(ch){return fila(ch,sin[ch],{sinDisco:true});}),fila:fila};}
+// ── Pintado de una semana (Control / Administración) ──
+var VC_OPC=["","Coincide","No coincide","Sin disco","Disco ilegible"];
+function vcAplicar(s){var pid="v"+s.replace(/-/g,""),art=$(pid);if(!art||!VC)return;var C=vcSem(s),ev=C.ev||{},bloq=!!C.ok||!VC.ok,est=vcEstado(s);
+ Array.prototype.forEach.call(art.querySelectorAll("[data-vk]"),function(el){var r=ev[el.getAttribute("data-vk")]||{},c=el.getAttribute("data-vc");
+  if(document.activeElement!==el)el.value=(c==="disco"?r.disco:r.detalle)||"";el.disabled=bloq;
+  if(c==="detalle"){var falta=r.disco&&r.disco!=="Coincide"&&!String(r.detalle||"").trim();if(falta)el.setAttribute("aria-invalid","true");else el.removeAttribute("aria-invalid");
+   el.placeholder=r.disco&&r.disco!=="Coincide"?"Obligatorio: qué se vio en el disco":"Detalle (opcional)";
+   el.title=r.por?"Último cambio: "+vcQuien(r.por)+" el "+vcFecha(r.en):"";}});
+ // chips de estado
+ var h='<span class="vel-ok '+est[0]+'">'+esc(est[1])+"</span>";
+ if(C.ok)h+='<span class="vel-ok cerr">Controlado por '+esc(vcQuien(C.ok.por))+" el "+esc(vcFecha(C.ok.en))+"</span>";
+ if(C.res&&C.res.enviado)h+='<span class="vel-ok cerr">Enviado por '+esc(vcQuien(C.res.enviado.por))+" el "+esc(vcFecha(C.res.enviado.en))+"</span>";
+ if(VEL.d.generado)h+='<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>";
+ $(pid+"-est").innerHTML=h;
+ vcPintarControl(s);vcPintarResumen(s);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
+function vcPintarControl(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-ctl");if(!el)return;var C=vcSem(s),f=vcFaltan(s),adm=vcAdmin(),h="";
+ if(!VC.ok){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer el control guardado.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
+ var listos=f.total-f.sin;h+='<p class="vel-prog"><b>'+listos+" de "+f.total+"</b> excesos +80 con resultado del disco"+(f.det?" · <b>"+f.det+"</b> sin el detalle obligatorio":"")+".</p>";
+ var n=C.nota||{};h+='<label class="vel-lbl" for="'+pid+'-nota">Detalle de la semana <small>(lo que no es de un evento)</small></label><textarea id="'+pid+'-nota" class="vel-ta" data-vc-nota="'+s+'" maxlength="1500"'+(C.ok?" disabled":"")+">"+esc(n.t||"")+"</textarea>"+(n.por?'<p class="vel-nota">Último cambio: '+esc(vcQuien(n.por))+" el "+esc(vcFecha(n.en))+"</p>":"");
+ h+='<div class="vel-acc">';
+ if(!C.ok){var listo=f.total===0||(f.sin===0&&f.det===0);h+='<button type="button" class="btn pri" data-vc-a="ok" data-s="'+s+'"'+(listo?"":" disabled")+">Informe controlado</button>"+(listo?'<span class="vel-nota">Al confirmar, los resultados quedan bloqueados y se arma el resumen de prioridades.</span>':'<span class="vel-nota">Se habilita cuando todos los +80 tienen resultado del disco (y detalle si no coincide).</span>');}
+ else{h+='<span class="vel-nota">Resultados bloqueados.'+(adm?"":" Solo Administración puede reabrir la semana.")+"</span>";}
+ if(adm&&(C.ok||(C.res&&C.res.enviado)))h+='<span class="vel-reab"><input type="text" maxlength="200" placeholder="Motivo para reabrir" data-vc-motivo="'+s+'" aria-label="Motivo para reabrir"><button type="button" class="btn mini" data-vc-a="reabrir" data-s="'+s+'">'+(C.res&&C.res.enviado?"Reabrir el resumen":"Reabrir el control")+"</button></span>";
+ h+="</div>";
+ if(C.reab&&C.reab.length)h+='<p class="vel-nota">Reaperturas: '+C.reab.map(function(r){return esc(vcFecha(r.en))+" por "+esc(vcQuien(r.por))+" («"+esc(r.motivo)+"»)";}).join(" · ")+"</p>";
+ el.innerHTML=h;}
+function vcPintarResumen(s){var pid="v"+s.replace(/-/g,""),sec=$(pid+"-res");if(!sec)return;var C=vcSem(s),D=vcDes(s);if(!C.ok){sec.hidden=true;return;}sec.hidden=false;
+ var el=$(pid+"-resc"),R=C.res,prop=vcPropuesta(s),ed=!(R&&R.enviado),h="";
+ var filas=R?R.filas:prop.filas,quit=R?(R.quitados||[]):[];
+ h+='<p class="nota">'+(ed?"Propuesta armada con los +80 que el disco confirmó (Coincide). Podés cambiar la prioridad, elegir la acción, sacar o agregar choferes (con motivo) y escribir una nota para Descargos. Los cambios se guardan solos.":"Enviado a Descargos: la lista quedó bloqueada.")+"</p>";
+ if(!filas.length)h+='<p class="vel-nota">No hay choferes con +80 confirmado esta semana.</p>';
+ else{h+='<div class="tw"><table class="vc-res"><thead><tr><th>Chofer</th><th>Móviles</th><th class="r">+80 conf.</th><th class="r">Vel. máx.</th><th class="r">Más largo</th><th>Reincidente</th><th>Sugerida</th><th>Prioridad</th><th>Acción</th><th>Nota para Descargos</th>'+(D&&D.enviado?"<th>Estado en Descargos</th>":"")+(ed?"<th></th>":"")+"</tr></thead><tbody>";
+  filas.forEach(function(f,i){var df=D&&(D.filas||[]).filter(function(x){return x.chofer===f.chofer;})[0];
+   h+="<tr><td><b>"+esc(f.chofer)+"</b>"+(f.agregado?'<br><small class="vel-nota">Agregado: '+esc(f.agregado.motivo)+"</small>":"")+(f.sinDisco?'<br><small class="vel-nota">Sin disco</small>':"")+"</td><td>"+esc((f.moviles||[]).join(", "))+'</td><td class="r">'+f.n80+'</td><td class="r">'+(f.vmax==null?"—":f.vmax+" km/h")+'</td><td class="r">'+velDur(f.dmax)+"</td><td>"+(f.reinc?"Sí":"No")+"</td><td>"+esc(f.sugerida||"—")+"</td>";
+   if(ed){h+='<td class="vel-c"><select data-vr="prioridad" data-i="'+i+'">'+["Prioridad alta","Seguimiento","Preventivo"].map(function(p){return"<option"+(p===f.prioridad?" selected":"")+">"+p+"</option>";}).join("")+'</select></td><td class="vel-c"><select data-vr="accion" data-i="'+i+'">'+["Descargo","Aviso","Sin acción"].map(function(p){return"<option"+(p===f.accion?" selected":"")+">"+p+"</option>";}).join("")+'</select></td><td class="vel-c"><input type="text" maxlength="300" data-vr="nota" data-i="'+i+'" value="'+esc(f.nota||"")+'" placeholder="Opcional"></td>'
+    +(D&&D.enviado?"<td>"+esc(df?df.estado:"—")+"</td>":"")+'<td class="vel-c"><span class="vel-quitar"><input type="text" maxlength="200" placeholder="Motivo" data-vq="'+i+'" aria-label="Motivo para sacarlo"><button type="button" class="btn mini" data-vc-a="quitar" data-s="'+s+'" data-i="'+i+'">Sacar</button></span></td>';}
+   else h+="<td>"+esc(f.prioridad)+(f.prioridad!==f.sugerida?' <small class="vel-nota">(cambiada)</small>':"")+"</td><td>"+esc(f.accion)+"</td><td>"+esc(f.nota||"")+"</td>"+(D&&D.enviado?"<td>"+esc(df?df.estado+(df.fecha?" · "+velDMY(df.fecha):""):"—")+"</td>":"");
+   h+="</tr>";});
+  h+="</tbody></table></div>";}
+ if(quit.length)h+='<p class="vel-nota">Sacados de la lista: '+quit.map(function(q){return esc(q.chofer)+" («"+esc(q.motivo)+"», "+esc(vcQuien(q.por))+")";}).join(" · ")+"</p>";
+ if(prop.sinDisco.length){h+='<h3>+80 con «Sin disco»</h3><p class="nota">No entran solos al resumen. Si corresponde, agregalos con el motivo.</p><ul class="vel-list">'+prop.sinDisco.map(function(f){return"<li><b>"+esc(f.chofer)+"</b>: "+f.n80+" evento"+(f.n80===1?"":"s")+" ("+esc(f.dias.map(velDM).join(", "))+")</li>";}).join("")+"</ul>";}
+ if(ed){var ya={};filas.forEach(function(f){ya[f.chofer]=1;});var cand={},w=VEL.d.semanas[s];
+  prop.sinDisco.forEach(function(f){cand[f.chofer]="Sin disco";});
+  [60,40].forEach(function(n){(w.top[n]||[]).forEach(function(u){u.choferes.forEach(function(c){if(c[0]!=="Sin chofer"&&!cand[c[0]])cand[c[0]]="Unidad top +"+n+" ("+u.movil+")";});});});
+  (w.grupos80||[]).forEach(function(g){if(g.chofer!=="Sin chofer"&&!cand[g.chofer])cand[g.chofer]="+80 de la semana";});
+  var ks=Object.keys(cand).filter(function(c){return!ya[c];}).sort();
+  h+='<div class="vel-agr"><label for="'+pid+'-agr">Agregar chofer</label><select id="'+pid+'-agr"><option value="">Elegí…</option>'+ks.map(function(c){return'<option value="'+esc(c)+'">'+esc(c)+" — "+esc(cand[c])+"</option>";}).join("")+'</select><input type="text" maxlength="200" id="'+pid+'-agrm" placeholder="Motivo (obligatorio)"><button type="button" class="btn mini" data-vc-a="agregar" data-s="'+s+'">Agregar</button></div>';
+  h+='<div class="vel-acc"><button type="button" class="btn pri" data-vc-a="enviar" data-s="'+s+'">Enviar a Descargos</button><span class="vel-nota">La lista queda firmada con tu mail y la fecha, y pasa a Descargos.</span></div>';}
+ el.innerHTML=h;}
+function vcPintarTodo(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(vcAplicar);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
+// ── Acciones ──
+function vcGuardarResumen(s,fn,msg){var prop=null;return vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(!C.ok||(C.res&&C.res.enviado))return false;
+  if(!C.res){prop=prop||vcPropuesta(s);C.res={filas:prop.filas,quitados:[],creado:vcFirma()};}fn(C.res);C.res.mod=vcFirma();},msg||"Resumen de velocidades").then(function(){vcAplicar(s);});}
+function vcCambio(el){var s=el.closest("[data-vsem]").getAttribute("data-vsem"),k=el.getAttribute("data-vk"),c=el.getAttribute("data-vc"),v=el.value;
+ vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;C.ev=C.ev||{};var r=C.ev[k]||{};if((r[c]||"")===v)return false;
+   var ant={disco:r.disco||"",detalle:r.detalle||"",por:r.por,en:r.en};r.hist=(r.hist||[]);if(r.por)r.hist.push(ant);r[c]=v;var f=vcFirma();r.por=f.por;r.en=f.en;C.ev[k]=r;},"Control de velocidades")
+  .then(function(){vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);vcAplicar(s);});}
+document.addEventListener("change",function(ev){var t=ev.target;if(!VC||!t.closest)return;
+ if(t.matches("[data-vk]")){vcCambio(t);return;}
+ if(t.matches("[data-vc-nota]")){var s=t.getAttribute("data-vc-nota"),v=t.value;vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;var n=C.nota||{};if((n.t||"")===v)return false;n.hist=n.hist||[];if(n.por)n.hist.push({t:n.t,por:n.por,en:n.en});n.t=v;var f=vcFirma();n.por=f.por;n.en=f.en;C.nota=n;},"Control de velocidades").then(function(){vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(t.matches("[data-vr]")){var s2=t.closest("[data-vsem]").getAttribute("data-vsem"),i=Number(t.getAttribute("data-i")),c=t.getAttribute("data-vr"),v2=t.value;
+  vcGuardarResumen(s2,function(R){if(R.filas[i])R.filas[i][c]=v2;}).then(function(){vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(t.matches("[data-vd]")){vcCambioDesc(t);}});
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-vc-a]");if(!b||!VC)return;var a=b.getAttribute("data-vc-a"),s=b.getAttribute("data-s");
+ if(a==="reintentar"){vcIniciar();return;}
+ if(a==="ok"){var f=vcFaltan(s);if(f.sin||f.det)return;b.disabled=true;vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;C.ok=vcFirma();},"Informe controlado").then(function(){vcAplicar(s);vcAviso("Semana controlada. Ahora podés armar el resumen de prioridades.");},function(e){b.disabled=false;vcAviso(acnError(e),true);});return;}
+ if(a==="quitar"){var i=Number(b.getAttribute("data-i")),inp=b.parentNode.querySelector("[data-vq]"),m=(inp.value||"").trim();if(!m){inp.setAttribute("aria-invalid","true");inp.focus();vcAviso("Escribí el motivo para sacarlo de la lista.",true);return;}
+  vcGuardarResumen(s,function(R){var f=R.filas.splice(i,1)[0];if(f){var x=vcFirma();R.quitados=R.quitados||[];R.quitados.push({chofer:f.chofer,motivo:m,fila:f,por:x.por,en:x.en});}}).then(function(){vcAviso("Sacado de la lista.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(a==="agregar"){var pid="v"+s.replace(/-/g,""),sel=$(pid+"-agr"),mo=$(pid+"-agrm"),ch=sel.value,mt=(mo.value||"").trim();if(!ch){sel.focus();return;}if(!mt){mo.setAttribute("aria-invalid","true");mo.focus();vcAviso("El motivo es obligatorio.",true);return;}
+  var prop=vcPropuesta(s),sd=prop.sinDisco.filter(function(f){return f.chofer===ch;})[0],fila;
+  if(sd)fila=sd;else{var es=[];(VEL.d.semanas[s].grupos80||[]).forEach(function(g){if(g.chofer===ch)es=es.concat(g.eventos);});fila=prop.fila(ch,es,{});if(!es.length){fila.prioridad="Preventivo";fila.sugerida="—";fila.accion="Aviso";var ms={},tx=[],w2=VEL.d.semanas[s];
+   [60,40].forEach(function(n){(w2.top[n]||[]).forEach(function(u){u.choferes.forEach(function(c){if(c[0]===ch){ms[u.interno]=1;tx.push("+"+n+": "+c[1]+" en "+u.movil+(u.lugar?" (más repetido: "+u.lugar+")":""));}});});});
+   fila.moviles=Object.keys(ms);fila.otros=tx.join(" · ");}}
+  var x=vcFirma();fila.agregado={motivo:mt,por:x.por,en:x.en};
+  vcGuardarResumen(s,function(R){if(R.filas.some(function(f){return f.chofer===ch;}))return;R.filas.push(fila);}).then(function(){vcAviso("Agregado a la lista.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(a==="enviar"){b.disabled=true;var C0=vcSem(s),prop2=vcPropuesta(s),R0=C0.res||{filas:prop2.filas,quitados:[]},env=vcFirma();
+  vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(!C.ok||(C.res&&C.res.enviado))return false;if(!C.res)C.res={filas:R0.filas,quitados:[],creado:env};C.res.enviado=env;},"Resumen enviado a Descargos")
+   .then(function(dc){var R=dc.semanas[s].res;return vcEscribir("d",function(d){var D=d.semanas[s]||{filas:[]},prev={};(D.filas||[]).forEach(function(f){prev[f.chofer]=f;});
+     if(D.enviado){D.hist=D.hist||[];D.hist.push({enviado:D.enviado,retirado:D.retirado||null,filas:D.filas});}
+     D.filas=R.filas.map(function(f){var p=prev[f.chofer]||{};return{chofer:f.chofer,moviles:f.moviles,otros:f.otros||"",n80:f.n80,vmax:f.vmax,dmax:f.dmax,reinc:f.reinc,prioridad:f.prioridad,accion:f.accion,notaControl:f.nota||"",dias:f.dias||[],ev:f.ev||[],agregado:f.agregado||null,estado:p.estado||"Pendiente",fecha:p.fecha||"",nota:p.nota||"",por:p.por,en:p.en,hist:p.hist||[]};});
+     D.enviado=env;delete D.retirado;d.semanas[s]=D;},"Resumen enviado a Descargos");})
+   .then(function(){vcAplicar(s);vcAviso("Enviado a Descargos.");},function(e){b.disabled=false;vcAviso(acnError(e),true);vcIniciar();});return;}
+ if(a==="reabrir"){var mi=b.parentNode.querySelector("[data-vc-motivo]"),mot=(mi.value||"").trim();if(!mot){mi.setAttribute("aria-invalid","true");mi.focus();vcAviso("Escribí el motivo para reabrir.",true);return;}
+  var C1=vcSem(s),reRes=!!(C1.res&&C1.res.enviado),x2=vcFirma();
+  vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};C.reab=C.reab||[];
+    if(C.res&&C.res.enviado){C.reab.push({por:x2.por,en:x2.en,motivo:mot,desde:"Enviado a descargos",hacia:"Controlado"});C.res.envios=C.res.envios||[];C.res.envios.push(C.res.enviado);C.res.enviado=null;}
+    else if(C.ok){C.reab.push({por:x2.por,en:x2.en,motivo:mot,desde:"Controlado",hacia:"En control"});C.oks=C.oks||[];C.oks.push(C.ok);C.ok=null;}else return false;},"Semana reabierta")
+   .then(function(){return reRes?vcEscribir("d",function(d){var D=d.semanas[s];if(!D)return false;D.retirado={por:x2.por,en:x2.en,motivo:mot};}):null;})
+   .then(function(){vcAplicar(s);vcAviso("Semana reabierta.");},function(e){vcAviso(acnError(e),true);});}});
+// ── Descargos (Natalia; también Administración desde su pestaña) ──
+function vcAntecedentes(ch,s){var o=[];Object.keys((VC.desc||{}).semanas||{}).sort().forEach(function(w){if(w===s)return;var D=VC.desc.semanas[w];(D.filas||[]).forEach(function(f){if(f.chofer===ch)o.push(velDM(w)+": "+f.accion+" ("+f.estado+")");});});return o;}
+function vcPintarDescargos(el,ed){if(!el)return;if(!VC.okD){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer la lista de descargos.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
+ var ss=Object.keys(VC.desc.semanas).filter(function(w){return VC.desc.semanas[w].enviado;}).sort().reverse(),h="";
+ if(!ss.length){el.innerHTML='<p class="nota">Todavía no hay ninguna semana enviada por Control.</p>';return;}
+ ss.forEach(function(s){var D=VC.desc.semanas[s],fs=D.filas||[],cerr=fs.every(function(f){return f.estado==="Cerrado";}),bloq=!!D.retirado||!ed;
+  h+='<section class="vd-sem" data-vdsem="'+s+'"><h2>'+esc(velTitulo(s))+'</h2><div class="vel-est"><span class="vel-ok '+(D.retirado?"pend":cerr?"cerr":"env")+'">'+(D.retirado?"En revisión por Control":cerr?"Cerrada":"Enviado a descargos")+'</span><span class="vel-ok cerr">Enviado por '+esc(vcQuien(D.enviado.por))+" el "+esc(vcFecha(D.enviado.en))+"</span></div>";
+  if(D.retirado)h+='<p class="vel-nota">Control reabrió el resumen («'+esc(D.retirado.motivo)+'»): esperá a que lo vuelva a enviar.</p>';
+  if(!fs.length){h+='<p class="vel-nota">No hay choferes para avisar o descargar esta semana.</p></section>';return;}
+  h+='<div class="tw"><table class="vd-tab"><thead><tr><th>Chofer</th><th>Acción</th><th>Estado</th><th>Fecha</th><th>Resultado</th><th>Excesos</th><th>Prioridad</th><th>Nota de Control</th><th>Antecedentes</th><th>Móviles</th></tr></thead><tbody>';
+  fs.forEach(function(f,i){var an=vcAntecedentes(f.chofer,s);
+   var exc=(f.ev&&f.ev.length?f.ev.map(function(e){return"+80 "+velDia(e.f)+" · "+e.v+" km/h"+(e.l?" · "+e.l:"");}).join("\n"):"")+(f.otros?(f.ev&&f.ev.length?"\n":"")+f.otros:"");
+   h+='<tr><td class="vel-dias"><b>'+esc(f.chofer)+"</b>"+(f.agregado?'<br><small class="vel-nota">Agregado por Control: '+esc(f.agregado.motivo)+"</small>":"")+"</td><td><b>"+esc(f.accion)+"</b></td>";
+   if(bloq)h+="<td>"+esc(f.estado)+"</td><td>"+esc(f.fecha?velDMY(f.fecha):"—")+'</td><td class="vel-dias">'+esc(f.nota||"—")+"</td>";
+   else h+='<td class="vel-c"><select data-vd="estado" data-s="'+s+'" data-i="'+i+'">'+["Pendiente","En curso","Cerrado"].map(function(e){return"<option"+(e===f.estado?" selected":"")+">"+e+"</option>";}).join("")+'</select></td><td class="vel-c"><input type="date" data-vd="fecha" data-s="'+s+'" data-i="'+i+'" value="'+esc(f.fecha||"")+'"></td><td class="vel-c"><input type="text" maxlength="400" data-vd="nota" data-s="'+s+'" data-i="'+i+'" value="'+esc(f.nota||"")+'" placeholder="Qué se hizo"></td>';
+   h+='<td class="vel-dias vd-exc">'+(exc?esc(exc).replace(/\n/g,"<br>"):"—")+"</td><td>"+esc(f.prioridad)+'</td><td class="vel-dias">'+esc(f.notaControl||"—")+'</td><td class="vel-dias">'+(an.length?esc(an.join(" · ")):"—")+"</td><td>"+esc((f.moviles||[]).join(", ")||"—")+"</td></tr>";});
+  h+="</tbody></table></div></section>";});
+ el.innerHTML=h;}
+function vcCambioDesc(t){var s=t.getAttribute("data-s"),i=Number(t.getAttribute("data-i")),c=t.getAttribute("data-vd"),v=t.value;
+ vcEscribir("d",function(d){var D=d.semanas[s];if(!D||D.retirado||!D.filas||!D.filas[i])return false;var f=D.filas[i];if((f[c]||"")===v)return false;
+   f.hist=f.hist||[];if(f.por)f.hist.push({estado:f.estado,fecha:f.fecha,nota:f.nota,por:f.por,en:f.en});f[c]=v;if(c==="estado"&&v==="Cerrado"&&!f.fecha){var hoy=new Date();f.fecha=hoy.getFullYear()+"-"+("0"+(hoy.getMonth()+1)).slice(-2)+"-"+("0"+hoy.getDate()).slice(-2);}
+   var x=vcFirma();f.por=x.por;f.en=x.en;},"Descargos de velocidades")
+  .then(function(){vcPintarDescargos($(VEL.rol==="descargos"?"vd0-c":"vdes-c"),VEL.rol==="descargos"||vcAdmin());if(VEL.rol!=="descargos")vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});}
+// ── Inicio: lee los dos archivos ──
+function vcIniciar(){if(!VEL||!VEL.con||!VEL.con.t)return;var v=VC={ctrl:{v:1,semanas:{}},desc:{v:1,semanas:{}},ok:false,okD:false,err:"",cola:Promise.resolve()};
+ var pc=VEL.rol==="control"?vcLeer("c").then(function(x){v.ctrl=x.d;v.ok=true;},function(e){v.err=acnError(e);}):Promise.resolve();
+ pc.then(function(){return vcLeer("d").then(function(x){v.desc=x.d;v.okD=true;},function(e){v.err=v.err||acnError(e);});}).then(function(){if(VC!==v)return;
+  if(VEL.rol==="control")vcPintarTodo();else vcPintarDescargos($("vd0-c"),true);});}
+
+window.__lysi.vel=function(){return{VEL:VEL,VC:VC};};
 
 })();
 </script></body></html>

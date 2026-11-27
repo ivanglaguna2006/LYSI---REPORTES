@@ -45,6 +45,24 @@ td.vel-dias{white-space:normal;min-width:170px;max-width:320px;font-size:13px;li
 .vel-mods{display:grid;gap:12px;margin:12px 0}
 .vel-mod{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;border:1px solid var(--ln);border-radius:10px;padding:14px 18px;background:#fff}
 .vel-mod p{margin:4px 0 0;color:var(--tx2);font-size:14px;max-width:70ch}
+.vel-prog{font-size:15.5px;margin:6px 0 12px}
+.vel-lbl{display:block;font-weight:600;margin:10px 0 4px}.vel-lbl small{font-weight:400;color:var(--tx2)}
+.vel-ta{width:100%;max-width:820px;min-height:70px;font:14.5px var(--cu);border:1px solid #B7BBB1;border-radius:6px;padding:8px 10px}
+.vel-reab,.vel-quitar,.vel-agr{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vel-reab input,.vel-quitar input,.vel-agr input,.vel-agr select{font:14px var(--cu);border:1px solid #B7BBB1;border-radius:5px;padding:4px 7px}
+.vel-reab input[aria-invalid=true],.vel-quitar input[aria-invalid=true],.vel-agr input[aria-invalid=true]{border-color:#C62828;background:#FFF5F4}
+.vel-agr{margin:16px 0 4px}.vel-agr label{font-weight:600}
+.vel-quitar input{width:110px}
+.vel-ok.env{background:#E8EEF5;color:#274562}
+.vel-nota.err{color:#8A1F11}
+td.vel-c input[type=date]{width:150px}
+table.vd-tab td.vel-c input[type=text]{width:170px}
+table.vd-tab td.vd-exc{min-width:230px}
+table.vd-tab td:first-child{min-width:150px;max-width:230px}
+table.vd-tab td.vel-c select{max-width:120px}
+.vd-sem{margin-top:20px}
+#vc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;background:#1A1A1A;color:#fff;border-radius:8px;padding:9px 16px;font:500 14.5px var(--cu);box-shadow:0 4px 18px rgba(0,0,0,.18)}
+#vc-toast.err{background:#8A1F11}
 .vel-olv{background:none;border:0;padding:0;margin:6px 0 0;color:var(--tx2);font:13.5px var(--cu);text-decoration:underline;cursor:pointer}
 """
 
@@ -136,7 +154,8 @@ function velSemanaHtml(d,s,ed){var w=d.semanas[s],c=w.cuenta,a=w.cuenta_ant,pid=
   +'<div class="kpi"><div class="kv">'+r["80_bajo"].length+'</div><div class="kl">+80 con vel. máx. de 80 o menos</div><div class="kn">'+(r["80_bajo"].length?esc(r["80_bajo"].map(function(e){return e.m+" "+velHora(e.f)+" ("+e.v+" km/h)";}).join(", ")):"—")+"</div></div>"
   +'<div class="kpi"><div class="kv">'+r.sin_eventos.length+'</div><div class="kl">unidades sin eventos esta semana</div><div class="kn">'+(a?(r.sin_eventos.length?"Tenían la semana anterior: "+esc(r.sin_eventos.map(function(x){return x.movil+" ("+x.eventos_ant+")";}).join(", ")):"—"):"sin semana anterior cargada")+"</div></div></div>";
  h+='<p class="vel-nota">Nada de esto se corrige: queda como vino de Filarus, marcado para que se revise.</p></section>';
- h+='<div class="vel-bar" id="'+pid+'-bar"></div></article>';return h;}
+ if(ed)h+='<section id="'+pid+'-ctls"><h2>Control de la semana</h2><div id="'+pid+'-ctl"><p class="vel-nota">Leyendo el control guardado…</p></div></section><section id="'+pid+'-res" hidden><h2>Resumen de prioridades</h2><div id="'+pid+'-resc"></div></section>';
+ h+="</article>";return h;}
 // ── Historial: ranking de choferes por mes y por año (primero +80, después +60 y +40) ──
 function velVarM(a,b){if(b==null)return'<div class="kn">sin mes anterior cargado</div>';var dd=a-b;return'<div class="kn">mes anterior: '+num(b)+(dd?" ("+(dd>0?"+":"−")+num(Math.abs(dd))+")":"")+"</div>";}
 var VEL_DIAS_SEM=["dom","lun","mar","mié","jue","vie","sáb"];
@@ -196,9 +215,8 @@ function velHtml(d,ed){var ss=Object.keys(d.semanas).sort().reverse(),tabs="",pa
   partes+='<article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(d.modelos)+"</section></article>";}
  if(!ss.length)return'<template data-tabs></template><div data-inicio=""></div><article class="apartado" id="v0"><header class="aph"><h1>Informe de velocidades</h1><p>Todavía no hay ninguna semana cargada.</p></header></article>';
  return'<template data-tabs>'+tabs+'</template><div data-inicio="v'+ss[0].replace(/-/g,"")+'"></div>'+partes;}
-function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est"),bar=$(pid+"-bar");if(!el)return;
- el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");
- if(bar)bar.innerHTML='<span class="vt">'+(VEL.ed?"":"El control con tacógrafos se habilita en el próximo paso.")+"</span>";});}
+function velPintarEstados(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(function(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-est");if(!el)return;
+ el.innerHTML='<span class="vel-ok pend">En control</span>'+(VEL.d.generado?'<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>":"");});}
 // Equipo recordado: después de entrar una vez con mail + contraseña, este navegador guarda la llave del informe
 // (no la contraseña) y alcanza con el mail. Deja de servir cuando cambia la contraseña (rota la maestra).
 var VEL_REC="lysi-velocidades-equipo";
@@ -213,10 +231,11 @@ function velAbrirCaja(caja,mail,pw){
  return abrir(LYSI.cajas[caja],k).then(function(h){return{h:h,k:k};},function(e){if(e&&e.message==="clave"){var r=velRec();delete r[idMail(mail)];velRecGuardar(r);pintarOlvidar();throw new Error("recordar");}throw e;});}
 function abrirVel(fm,pw,mail){var accC=LYSI.accesos&&LYSI.accesos.velocidades,accD=LYSI.accesos&&LYSI.accesos.vel_descargos,id=idMail(mail);
  if(!LYSI.cajas||!LYSI.cajas.velocidades)return Promise.reject(new Error("todavía no hay reportes publicados"));
- if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
-  verReporte(velHtml(d,VEL.ed),"Informe de velocidades",false);velPintarEstados();actividad();});
- if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mail,con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
-  verReporte('<template data-tabs><button type="button" data-ir="vd0">Descargos</button><button type="button" data-ir="vmod">Modelos de descargo</button></template><div data-inicio="vd0"></div><article class="apartado" id="vd0" data-vel="1"><header class="aph"><h1>Descargos</h1><p>Acá vas a ver, semana por semana, la lista de choferes que Control te envía para avisar o descargar. Todavía no hay ninguna enviada.</p></header><section id="vd0-mod"><h2>Modelos de descargo</h2>'+velModelosHtml(VEL.mods)+'</section></article><article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(VEL.mods)+"</section></article>","Informe de velocidades · Descargos",false);actividad();});
+ if(accC&&accC[id])return velAbrirCaja("velocidades",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"control",d:d,mail:mailPlano(mail),con:d.conexion,ed:!!(d.conexion&&d.conexion.t),mods:d.modelos||{}};CLAVE={id:"velocidades",k:r.k};ORIGEN=fm;
+  var html=velHtml(d,VEL.ed);if(VEL.ed)html=html.replace("</template>",'<span class="sep"></span><button type="button" data-ir="vdes">Descargos</button></template>')+'<article class="apartado" id="vdes" data-ap="vdes" data-vel="1" hidden><header class="aph"><h1>Descargos</h1><p>Lo que Control envió a Descargos, semana por semana, con el estado de cada chofer.'+(vcAdmin()?"":" Solo lectura: lo completa Descargos.")+'</p></header><div id="vdes-c"><p class="vel-nota">Leyendo…</p></div></article>';
+  verReporte(html,"Informe de velocidades",false);velPintarEstados();actividad();vcIniciar();});
+ if(accD&&accD[id])return velAbrirCaja("vel_descargos",mail,pw).then(function(r){var d=JSON.parse(r.h);VEL={rol:"descargos",d:null,mail:mailPlano(mail),con:d.conexion,ed:false,mods:d.modelos||{}};CLAVE={id:"vel_descargos",k:r.k};ORIGEN=fm;
+  verReporte('<template data-tabs><button type="button" data-ir="vd0">Descargos</button><button type="button" data-ir="vmod">Modelos de descargo</button></template><div data-inicio="vd0"></div><article class="apartado" id="vd0" data-vel="1"><header class="aph"><h1>Descargos</h1><p>La lista de choferes que Control envía cada semana para avisar o descargar. Registrá el estado, la fecha y el resultado de cada uno: se guarda solo. Cuando todos quedan en Cerrado, la semana se cierra.</p></header><div id="vd0-c"><p class="vel-nota">Leyendo la lista…</p></div><section id="vd0-mod"><h2>Modelos de descargo</h2>'+velModelosHtml(VEL.mods)+'</section></article><article class="apartado" id="vmod" data-ap="vmod" data-vel="1" hidden><header class="aph"><h1>Modelos de descargo</h1><p>Los formatos base para avisos y descargos por exceso de velocidad, según el nivel.</p></header><section id="vmod-l"><h2>Descargar</h2>'+velModelosHtml(VEL.mods)+"</section></article>","Informe de velocidades · Descargos",false);actividad();vcIniciar();});
  return Promise.reject(new Error("mail"));}
 (function(){var fm=document.querySelector('[data-caja="velocidades"]');if(!fm)return;
  puerta($("pw-velocidades"),fm.querySelector(".entrar"),$("msj-velocidades"),function(pw,mail){return abrirVel(fm,pw,mail);},$("ml-velocidades"),velRecordado);
@@ -294,5 +313,175 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
     estado(el,"Subiendo al sitio…");return subirArchivo(g,g.p||"datos.json",JSON.stringify(nuevo),"Velocidades "+generado+": "+r.nuevos+" eventos nuevos").then(function(){LYSI=nuevo;window.LYSI=nuevo;});})
   .then(function(){VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;pintarInfo();pintarGastos();pintarVelAdm();estado(el,"Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+(VS.rota?" Como cambió la contraseña del informe, bajá la llave de carga nueva.":""),"ok");})
   .catch(function(e){pintarVelAdm();estado(el,"No se pudo publicar: "+esc(String(e&&e.message==="clave"?"una llave guardada no abre lo publicado":(e&&e.message||e))),"err");});}
-window.__lysi.vel=function(){return VEL;};
+// ───────────── Control con tacógrafos, resumen de prioridades y descargos ─────────────
+// Todo lo que escriben Control y Descargos vive en el repositorio privado de las acciones, en dos archivos:
+//  velocidades-control.json   (cifrado con kc: solo Control y Administración)
+//  velocidades-descargos.json (cifrado con kd: Control, Descargos y Administración)
+// Cada cambio queda firmado (mail y fecha) y lo anterior pasa al historial del registro: nada se borra.
+var VC=null;
+var VC_ARCH={c:"velocidades-control.json",d:"velocidades-descargos.json"};
+function vcG(){return{o:VEL.con.o,r:VEL.con.r,t:VEL.con.t};}
+function vcK(t){return b64(t==="c"?VEL.con.kc:VEL.con.kd);}
+function vcAhora(){return new Date().toISOString();}
+function vcFirma(){return{por:VEL.mail,en:vcAhora()};}
+function vcFecha(s){var d=new Date(s);return s&&!isNaN(d)?("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2):"";}
+function vcQuien(m){return acnNombre(m);}
+function vcLeer(t){return ghApi(vcG(),"/contents/"+VC_ARCH[t]+"?t="+Date.now(),{cache:"no-store"}).then(function(r){
+  if(r.status===404)return{d:{v:1,semanas:{}},sha:null};if(!r.ok)throw acnFallo(r);
+  return r.json().then(function(j){if(!j.content)throw new Error("grande");var txt=new TextDecoder().decode(b64(j.content.replace(/\s/g,"")));
+   return abrir(JSON.parse(txt),vcK(t)).then(function(s){var d=JSON.parse(s);if(!d||typeof d!=="object"||!d.semanas)d={v:1,semanas:{}};return{d:d,sha:j.sha};});});});}
+// Escribe releyendo antes: si dos personas guardan a la vez, reintenta sobre lo nuevo. fn(d) devuelve false para no guardar.
+function vcEscribir(t,fn,msg){var v=VC;
+ function intento(n){return vcLeer(t).then(function(x){if(fn(x.d)===false)return x.d;
+   return cifrar(JSON.stringify(x.d),vcK(t),true).then(function(c){var b={message:msg||"Velocidades",content:a64(utf8(JSON.stringify(c)))};if(x.sha)b.sha=x.sha;
+    return ghApi(vcG(),"/contents/"+VC_ARCH[t],{method:"PUT",body:JSON.stringify(b)});}).then(function(r){
+    if(r&&(r.status===409||r.status===422)&&n<4)return intento(n+1);if(r&&!r.ok)throw acnFallo(r);if(VC===v){if(t==="c")v.ctrl=x.d;else v.desc=x.d;}return x.d;});});}
+ var pr=v.cola.then(function(){return intento(1);});v.cola=pr.catch(function(){});return pr;}
+function vcAviso(t,err){var el=$("vc-toast");if(!el){el=document.createElement("div");el.id="vc-toast";el.setAttribute("role","status");document.body.appendChild(el);}
+ el.textContent=t;el.className=err?"err":"";el.hidden=false;clearTimeout(vcAviso.t);vcAviso.t=setTimeout(function(){el.hidden=true;},err?9000:2500);}
+function vcSem(s){return(VC&&VC.ctrl&&VC.ctrl.semanas[s])||{};}
+function vcDes(s){return(VC&&VC.desc&&VC.desc.semanas[s])||null;}
+// Estado de una semana (los cinco de la especificación; «Esperando OK» es antes de publicar).
+function vcEstado(s){var C=vcSem(s),D=vcDes(s);
+ if(D&&D.enviado&&!D.retirado&&(D.filas||[]).every(function(f){return f.estado==="Cerrado";}))return["cerr","Cerrada"];
+ if(C.res&&C.res.enviado)return["env","Enviado a descargos"];
+ if(C.ok)return["ok","Controlado"];return["pend","En control"];}
+function vcAdmin(){var a=LYSI.accesos||{},id=idMail(VEL.mail);return!!(a.velocidades&&a.velocidades[id]&&a.vel_descargos&&a.vel_descargos[id]);}
+// +80 de la semana (con sus claves) y unidades top
+function vcEventos80(s){var w=VEL.d.semanas[s],o=[];(w.grupos80||[]).forEach(function(g){g.eventos.forEach(function(e){o.push({e:e,ch:g.chofer});});});return o;}
+function vcFaltan(s){var C=vcSem(s),ev=C.ev||{},f=0,det=0;vcEventos80(s).forEach(function(x){var r=ev[x.e.k];if(!r||!r.disco)f++;else if(r.disco!=="Coincide"&&!String(r.detalle||"").trim())det++;});return{sin:f,det:det,total:vcEventos80(s).length};}
+// ── Reincidencia y prioridad (mismas reglas que motor/velocidades.py) ──
+function vcPrio(n,vmax,reinc){var p=VEL.d.parametros||{};if(reinc||(vmax!=null&&vmax>p.alta_mas_de))return"Prioridad alta";if(n===1&&vmax!=null&&vmax<=p.preventivo_hasta)return"Preventivo";return"Seguimiento";}
+function vcReinc(s){var p=VEL.d.parametros||{},N=Number(p.reincidencia_semanas||4),out={},ini=new Date(s+"T12:00:00"),k;
+ for(k=1;k<=N;k++){var d=new Date(ini);d.setDate(d.getDate()-7*k);var w=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+  if(!VEL.d.semanas[w])continue;var ev=(vcSem(w).ev)||{};vcEventos80(w).forEach(function(x){if(ev[x.e.k]&&ev[x.e.k].disco==="Coincide"&&x.ch!=="Sin chofer")out[x.ch]=1;});}
+ return out;}
+function vcPropuesta(s){var C=vcSem(s),ev=C.ev||{},por={},sin={},reinc=vcReinc(s);
+ vcEventos80(s).forEach(function(x){var r=ev[x.e.k],d=r&&r.disco;if(x.ch==="Sin chofer")return;
+  if(d==="Coincide")(por[x.ch]=por[x.ch]||[]).push(x.e);else if(d==="Sin disco")(sin[x.ch]=sin[x.ch]||[]).push(x.e);});
+ function fila(ch,es,extra){var vmax=null,dmax=null,ms={};es.forEach(function(e){if(e.v!=null&&(vmax==null||e.v>vmax))vmax=e.v;if(e.s!=null&&(dmax==null||e.s>dmax))dmax=e.s;ms[e.i||e.m]=1;});
+  var sug=vcPrio(es.length,vmax,!!reinc[ch]);var f={chofer:ch,moviles:Object.keys(ms),n80:es.length,vmax:vmax,dmax:dmax,reinc:!!reinc[ch],sugerida:sug,prioridad:sug,accion:sug==="Prioridad alta"?"Descargo":"Aviso",nota:"",
+   dias:es.map(function(e){return e.f;}),ev:es.map(function(e){return{f:e.f,m:e.m,v:e.v,s:e.s,l:velLugar(e)};})};for(var k in (extra||{}))f[k]=extra[k];return f;}
+ var filas=Object.keys(por).map(function(ch){return fila(ch,por[ch]);});
+ var orden={"Prioridad alta":0,"Seguimiento":1,"Preventivo":2};filas.sort(function(a,b){return(orden[a.prioridad]-orden[b.prioridad])||((b.vmax||0)-(a.vmax||0))||a.chofer.localeCompare(b.chofer);});
+ return{filas:filas,sinDisco:Object.keys(sin).map(function(ch){return fila(ch,sin[ch],{sinDisco:true});}),fila:fila};}
+// ── Pintado de una semana (Control / Administración) ──
+var VC_OPC=["","Coincide","No coincide","Sin disco","Disco ilegible"];
+function vcAplicar(s){var pid="v"+s.replace(/-/g,""),art=$(pid);if(!art||!VC)return;var C=vcSem(s),ev=C.ev||{},bloq=!!C.ok||!VC.ok,est=vcEstado(s);
+ Array.prototype.forEach.call(art.querySelectorAll("[data-vk]"),function(el){var r=ev[el.getAttribute("data-vk")]||{},c=el.getAttribute("data-vc");
+  if(document.activeElement!==el)el.value=(c==="disco"?r.disco:r.detalle)||"";el.disabled=bloq;
+  if(c==="detalle"){var falta=r.disco&&r.disco!=="Coincide"&&!String(r.detalle||"").trim();if(falta)el.setAttribute("aria-invalid","true");else el.removeAttribute("aria-invalid");
+   el.placeholder=r.disco&&r.disco!=="Coincide"?"Obligatorio: qué se vio en el disco":"Detalle (opcional)";
+   el.title=r.por?"Último cambio: "+vcQuien(r.por)+" el "+vcFecha(r.en):"";}});
+ // chips de estado
+ var h='<span class="vel-ok '+est[0]+'">'+esc(est[1])+"</span>";
+ if(C.ok)h+='<span class="vel-ok cerr">Controlado por '+esc(vcQuien(C.ok.por))+" el "+esc(vcFecha(C.ok.en))+"</span>";
+ if(C.res&&C.res.enviado)h+='<span class="vel-ok cerr">Enviado por '+esc(vcQuien(C.res.enviado.por))+" el "+esc(vcFecha(C.res.enviado.en))+"</span>";
+ if(VEL.d.generado)h+='<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>";
+ $(pid+"-est").innerHTML=h;
+ vcPintarControl(s);vcPintarResumen(s);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
+function vcPintarControl(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-ctl");if(!el)return;var C=vcSem(s),f=vcFaltan(s),adm=vcAdmin(),h="";
+ if(!VC.ok){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer el control guardado.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
+ var listos=f.total-f.sin;h+='<p class="vel-prog"><b>'+listos+" de "+f.total+"</b> excesos +80 con resultado del disco"+(f.det?" · <b>"+f.det+"</b> sin el detalle obligatorio":"")+".</p>";
+ var n=C.nota||{};h+='<label class="vel-lbl" for="'+pid+'-nota">Detalle de la semana <small>(lo que no es de un evento)</small></label><textarea id="'+pid+'-nota" class="vel-ta" data-vc-nota="'+s+'" maxlength="1500"'+(C.ok?" disabled":"")+">"+esc(n.t||"")+"</textarea>"+(n.por?'<p class="vel-nota">Último cambio: '+esc(vcQuien(n.por))+" el "+esc(vcFecha(n.en))+"</p>":"");
+ h+='<div class="vel-acc">';
+ if(!C.ok){var listo=f.total===0||(f.sin===0&&f.det===0);h+='<button type="button" class="btn pri" data-vc-a="ok" data-s="'+s+'"'+(listo?"":" disabled")+">Informe controlado</button>"+(listo?'<span class="vel-nota">Al confirmar, los resultados quedan bloqueados y se arma el resumen de prioridades.</span>':'<span class="vel-nota">Se habilita cuando todos los +80 tienen resultado del disco (y detalle si no coincide).</span>');}
+ else{h+='<span class="vel-nota">Resultados bloqueados.'+(adm?"":" Solo Administración puede reabrir la semana.")+"</span>";}
+ if(adm&&(C.ok||(C.res&&C.res.enviado)))h+='<span class="vel-reab"><input type="text" maxlength="200" placeholder="Motivo para reabrir" data-vc-motivo="'+s+'" aria-label="Motivo para reabrir"><button type="button" class="btn mini" data-vc-a="reabrir" data-s="'+s+'">'+(C.res&&C.res.enviado?"Reabrir el resumen":"Reabrir el control")+"</button></span>";
+ h+="</div>";
+ if(C.reab&&C.reab.length)h+='<p class="vel-nota">Reaperturas: '+C.reab.map(function(r){return esc(vcFecha(r.en))+" por "+esc(vcQuien(r.por))+" («"+esc(r.motivo)+"»)";}).join(" · ")+"</p>";
+ el.innerHTML=h;}
+function vcPintarResumen(s){var pid="v"+s.replace(/-/g,""),sec=$(pid+"-res");if(!sec)return;var C=vcSem(s),D=vcDes(s);if(!C.ok){sec.hidden=true;return;}sec.hidden=false;
+ var el=$(pid+"-resc"),R=C.res,prop=vcPropuesta(s),ed=!(R&&R.enviado),h="";
+ var filas=R?R.filas:prop.filas,quit=R?(R.quitados||[]):[];
+ h+='<p class="nota">'+(ed?"Propuesta armada con los +80 que el disco confirmó (Coincide). Podés cambiar la prioridad, elegir la acción, sacar o agregar choferes (con motivo) y escribir una nota para Descargos. Los cambios se guardan solos.":"Enviado a Descargos: la lista quedó bloqueada.")+"</p>";
+ if(!filas.length)h+='<p class="vel-nota">No hay choferes con +80 confirmado esta semana.</p>';
+ else{h+='<div class="tw"><table class="vc-res"><thead><tr><th>Chofer</th><th>Móviles</th><th class="r">+80 conf.</th><th class="r">Vel. máx.</th><th class="r">Más largo</th><th>Reincidente</th><th>Sugerida</th><th>Prioridad</th><th>Acción</th><th>Nota para Descargos</th>'+(D&&D.enviado?"<th>Estado en Descargos</th>":"")+(ed?"<th></th>":"")+"</tr></thead><tbody>";
+  filas.forEach(function(f,i){var df=D&&(D.filas||[]).filter(function(x){return x.chofer===f.chofer;})[0];
+   h+="<tr><td><b>"+esc(f.chofer)+"</b>"+(f.agregado?'<br><small class="vel-nota">Agregado: '+esc(f.agregado.motivo)+"</small>":"")+(f.sinDisco?'<br><small class="vel-nota">Sin disco</small>':"")+"</td><td>"+esc((f.moviles||[]).join(", "))+'</td><td class="r">'+f.n80+'</td><td class="r">'+(f.vmax==null?"—":f.vmax+" km/h")+'</td><td class="r">'+velDur(f.dmax)+"</td><td>"+(f.reinc?"Sí":"No")+"</td><td>"+esc(f.sugerida||"—")+"</td>";
+   if(ed){h+='<td class="vel-c"><select data-vr="prioridad" data-i="'+i+'">'+["Prioridad alta","Seguimiento","Preventivo"].map(function(p){return"<option"+(p===f.prioridad?" selected":"")+">"+p+"</option>";}).join("")+'</select></td><td class="vel-c"><select data-vr="accion" data-i="'+i+'">'+["Descargo","Aviso","Sin acción"].map(function(p){return"<option"+(p===f.accion?" selected":"")+">"+p+"</option>";}).join("")+'</select></td><td class="vel-c"><input type="text" maxlength="300" data-vr="nota" data-i="'+i+'" value="'+esc(f.nota||"")+'" placeholder="Opcional"></td>'
+    +(D&&D.enviado?"<td>"+esc(df?df.estado:"—")+"</td>":"")+'<td class="vel-c"><span class="vel-quitar"><input type="text" maxlength="200" placeholder="Motivo" data-vq="'+i+'" aria-label="Motivo para sacarlo"><button type="button" class="btn mini" data-vc-a="quitar" data-s="'+s+'" data-i="'+i+'">Sacar</button></span></td>';}
+   else h+="<td>"+esc(f.prioridad)+(f.prioridad!==f.sugerida?' <small class="vel-nota">(cambiada)</small>':"")+"</td><td>"+esc(f.accion)+"</td><td>"+esc(f.nota||"")+"</td>"+(D&&D.enviado?"<td>"+esc(df?df.estado+(df.fecha?" · "+velDMY(df.fecha):""):"—")+"</td>":"");
+   h+="</tr>";});
+  h+="</tbody></table></div>";}
+ if(quit.length)h+='<p class="vel-nota">Sacados de la lista: '+quit.map(function(q){return esc(q.chofer)+" («"+esc(q.motivo)+"», "+esc(vcQuien(q.por))+")";}).join(" · ")+"</p>";
+ if(prop.sinDisco.length){h+='<h3>+80 con «Sin disco»</h3><p class="nota">No entran solos al resumen. Si corresponde, agregalos con el motivo.</p><ul class="vel-list">'+prop.sinDisco.map(function(f){return"<li><b>"+esc(f.chofer)+"</b>: "+f.n80+" evento"+(f.n80===1?"":"s")+" ("+esc(f.dias.map(velDM).join(", "))+")</li>";}).join("")+"</ul>";}
+ if(ed){var ya={};filas.forEach(function(f){ya[f.chofer]=1;});var cand={},w=VEL.d.semanas[s];
+  prop.sinDisco.forEach(function(f){cand[f.chofer]="Sin disco";});
+  [60,40].forEach(function(n){(w.top[n]||[]).forEach(function(u){u.choferes.forEach(function(c){if(c[0]!=="Sin chofer"&&!cand[c[0]])cand[c[0]]="Unidad top +"+n+" ("+u.movil+")";});});});
+  (w.grupos80||[]).forEach(function(g){if(g.chofer!=="Sin chofer"&&!cand[g.chofer])cand[g.chofer]="+80 de la semana";});
+  var ks=Object.keys(cand).filter(function(c){return!ya[c];}).sort();
+  h+='<div class="vel-agr"><label for="'+pid+'-agr">Agregar chofer</label><select id="'+pid+'-agr"><option value="">Elegí…</option>'+ks.map(function(c){return'<option value="'+esc(c)+'">'+esc(c)+" — "+esc(cand[c])+"</option>";}).join("")+'</select><input type="text" maxlength="200" id="'+pid+'-agrm" placeholder="Motivo (obligatorio)"><button type="button" class="btn mini" data-vc-a="agregar" data-s="'+s+'">Agregar</button></div>';
+  h+='<div class="vel-acc"><button type="button" class="btn pri" data-vc-a="enviar" data-s="'+s+'">Enviar a Descargos</button><span class="vel-nota">La lista queda firmada con tu mail y la fecha, y pasa a Descargos.</span></div>';}
+ el.innerHTML=h;}
+function vcPintarTodo(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(vcAplicar);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
+// ── Acciones ──
+function vcGuardarResumen(s,fn,msg){var prop=null;return vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(!C.ok||(C.res&&C.res.enviado))return false;
+  if(!C.res){prop=prop||vcPropuesta(s);C.res={filas:prop.filas,quitados:[],creado:vcFirma()};}fn(C.res);C.res.mod=vcFirma();},msg||"Resumen de velocidades").then(function(){vcAplicar(s);});}
+function vcCambio(el){var s=el.closest("[data-vsem]").getAttribute("data-vsem"),k=el.getAttribute("data-vk"),c=el.getAttribute("data-vc"),v=el.value;
+ vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;C.ev=C.ev||{};var r=C.ev[k]||{};if((r[c]||"")===v)return false;
+   var ant={disco:r.disco||"",detalle:r.detalle||"",por:r.por,en:r.en};r.hist=(r.hist||[]);if(r.por)r.hist.push(ant);r[c]=v;var f=vcFirma();r.por=f.por;r.en=f.en;C.ev[k]=r;},"Control de velocidades")
+  .then(function(){vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);vcAplicar(s);});}
+document.addEventListener("change",function(ev){var t=ev.target;if(!VC||!t.closest)return;
+ if(t.matches("[data-vk]")){vcCambio(t);return;}
+ if(t.matches("[data-vc-nota]")){var s=t.getAttribute("data-vc-nota"),v=t.value;vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;var n=C.nota||{};if((n.t||"")===v)return false;n.hist=n.hist||[];if(n.por)n.hist.push({t:n.t,por:n.por,en:n.en});n.t=v;var f=vcFirma();n.por=f.por;n.en=f.en;C.nota=n;},"Control de velocidades").then(function(){vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(t.matches("[data-vr]")){var s2=t.closest("[data-vsem]").getAttribute("data-vsem"),i=Number(t.getAttribute("data-i")),c=t.getAttribute("data-vr"),v2=t.value;
+  vcGuardarResumen(s2,function(R){if(R.filas[i])R.filas[i][c]=v2;}).then(function(){vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(t.matches("[data-vd]")){vcCambioDesc(t);}});
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-vc-a]");if(!b||!VC)return;var a=b.getAttribute("data-vc-a"),s=b.getAttribute("data-s");
+ if(a==="reintentar"){vcIniciar();return;}
+ if(a==="ok"){var f=vcFaltan(s);if(f.sin||f.det)return;b.disabled=true;vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(C.ok)return false;C.ok=vcFirma();},"Informe controlado").then(function(){vcAplicar(s);vcAviso("Semana controlada. Ahora podés armar el resumen de prioridades.");},function(e){b.disabled=false;vcAviso(acnError(e),true);});return;}
+ if(a==="quitar"){var i=Number(b.getAttribute("data-i")),inp=b.parentNode.querySelector("[data-vq]"),m=(inp.value||"").trim();if(!m){inp.setAttribute("aria-invalid","true");inp.focus();vcAviso("Escribí el motivo para sacarlo de la lista.",true);return;}
+  vcGuardarResumen(s,function(R){var f=R.filas.splice(i,1)[0];if(f){var x=vcFirma();R.quitados=R.quitados||[];R.quitados.push({chofer:f.chofer,motivo:m,fila:f,por:x.por,en:x.en});}}).then(function(){vcAviso("Sacado de la lista.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(a==="agregar"){var pid="v"+s.replace(/-/g,""),sel=$(pid+"-agr"),mo=$(pid+"-agrm"),ch=sel.value,mt=(mo.value||"").trim();if(!ch){sel.focus();return;}if(!mt){mo.setAttribute("aria-invalid","true");mo.focus();vcAviso("El motivo es obligatorio.",true);return;}
+  var prop=vcPropuesta(s),sd=prop.sinDisco.filter(function(f){return f.chofer===ch;})[0],fila;
+  if(sd)fila=sd;else{var es=[];(VEL.d.semanas[s].grupos80||[]).forEach(function(g){if(g.chofer===ch)es=es.concat(g.eventos);});fila=prop.fila(ch,es,{});if(!es.length){fila.prioridad="Preventivo";fila.sugerida="—";fila.accion="Aviso";var ms={},tx=[],w2=VEL.d.semanas[s];
+   [60,40].forEach(function(n){(w2.top[n]||[]).forEach(function(u){u.choferes.forEach(function(c){if(c[0]===ch){ms[u.interno]=1;tx.push("+"+n+": "+c[1]+" en "+u.movil+(u.lugar?" (más repetido: "+u.lugar+")":""));}});});});
+   fila.moviles=Object.keys(ms);fila.otros=tx.join(" · ");}}
+  var x=vcFirma();fila.agregado={motivo:mt,por:x.por,en:x.en};
+  vcGuardarResumen(s,function(R){if(R.filas.some(function(f){return f.chofer===ch;}))return;R.filas.push(fila);}).then(function(){vcAviso("Agregado a la lista.");},function(e){vcAviso(acnError(e),true);});return;}
+ if(a==="enviar"){b.disabled=true;var C0=vcSem(s),prop2=vcPropuesta(s),R0=C0.res||{filas:prop2.filas,quitados:[]},env=vcFirma();
+  vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};if(!C.ok||(C.res&&C.res.enviado))return false;if(!C.res)C.res={filas:R0.filas,quitados:[],creado:env};C.res.enviado=env;},"Resumen enviado a Descargos")
+   .then(function(dc){var R=dc.semanas[s].res;return vcEscribir("d",function(d){var D=d.semanas[s]||{filas:[]},prev={};(D.filas||[]).forEach(function(f){prev[f.chofer]=f;});
+     if(D.enviado){D.hist=D.hist||[];D.hist.push({enviado:D.enviado,retirado:D.retirado||null,filas:D.filas});}
+     D.filas=R.filas.map(function(f){var p=prev[f.chofer]||{};return{chofer:f.chofer,moviles:f.moviles,otros:f.otros||"",n80:f.n80,vmax:f.vmax,dmax:f.dmax,reinc:f.reinc,prioridad:f.prioridad,accion:f.accion,notaControl:f.nota||"",dias:f.dias||[],ev:f.ev||[],agregado:f.agregado||null,estado:p.estado||"Pendiente",fecha:p.fecha||"",nota:p.nota||"",por:p.por,en:p.en,hist:p.hist||[]};});
+     D.enviado=env;delete D.retirado;d.semanas[s]=D;},"Resumen enviado a Descargos");})
+   .then(function(){vcAplicar(s);vcAviso("Enviado a Descargos.");},function(e){b.disabled=false;vcAviso(acnError(e),true);vcIniciar();});return;}
+ if(a==="reabrir"){var mi=b.parentNode.querySelector("[data-vc-motivo]"),mot=(mi.value||"").trim();if(!mot){mi.setAttribute("aria-invalid","true");mi.focus();vcAviso("Escribí el motivo para reabrir.",true);return;}
+  var C1=vcSem(s),reRes=!!(C1.res&&C1.res.enviado),x2=vcFirma();
+  vcEscribir("c",function(d){var C=d.semanas[s]=d.semanas[s]||{};C.reab=C.reab||[];
+    if(C.res&&C.res.enviado){C.reab.push({por:x2.por,en:x2.en,motivo:mot,desde:"Enviado a descargos",hacia:"Controlado"});C.res.envios=C.res.envios||[];C.res.envios.push(C.res.enviado);C.res.enviado=null;}
+    else if(C.ok){C.reab.push({por:x2.por,en:x2.en,motivo:mot,desde:"Controlado",hacia:"En control"});C.oks=C.oks||[];C.oks.push(C.ok);C.ok=null;}else return false;},"Semana reabierta")
+   .then(function(){return reRes?vcEscribir("d",function(d){var D=d.semanas[s];if(!D)return false;D.retirado={por:x2.por,en:x2.en,motivo:mot};}):null;})
+   .then(function(){vcAplicar(s);vcAviso("Semana reabierta.");},function(e){vcAviso(acnError(e),true);});}});
+// ── Descargos (Natalia; también Administración desde su pestaña) ──
+function vcAntecedentes(ch,s){var o=[];Object.keys((VC.desc||{}).semanas||{}).sort().forEach(function(w){if(w===s)return;var D=VC.desc.semanas[w];(D.filas||[]).forEach(function(f){if(f.chofer===ch)o.push(velDM(w)+": "+f.accion+" ("+f.estado+")");});});return o;}
+function vcPintarDescargos(el,ed){if(!el)return;if(!VC.okD){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer la lista de descargos.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
+ var ss=Object.keys(VC.desc.semanas).filter(function(w){return VC.desc.semanas[w].enviado;}).sort().reverse(),h="";
+ if(!ss.length){el.innerHTML='<p class="nota">Todavía no hay ninguna semana enviada por Control.</p>';return;}
+ ss.forEach(function(s){var D=VC.desc.semanas[s],fs=D.filas||[],cerr=fs.every(function(f){return f.estado==="Cerrado";}),bloq=!!D.retirado||!ed;
+  h+='<section class="vd-sem" data-vdsem="'+s+'"><h2>'+esc(velTitulo(s))+'</h2><div class="vel-est"><span class="vel-ok '+(D.retirado?"pend":cerr?"cerr":"env")+'">'+(D.retirado?"En revisión por Control":cerr?"Cerrada":"Enviado a descargos")+'</span><span class="vel-ok cerr">Enviado por '+esc(vcQuien(D.enviado.por))+" el "+esc(vcFecha(D.enviado.en))+"</span></div>";
+  if(D.retirado)h+='<p class="vel-nota">Control reabrió el resumen («'+esc(D.retirado.motivo)+'»): esperá a que lo vuelva a enviar.</p>';
+  if(!fs.length){h+='<p class="vel-nota">No hay choferes para avisar o descargar esta semana.</p></section>';return;}
+  h+='<div class="tw"><table class="vd-tab"><thead><tr><th>Chofer</th><th>Acción</th><th>Estado</th><th>Fecha</th><th>Resultado</th><th>Excesos</th><th>Prioridad</th><th>Nota de Control</th><th>Antecedentes</th><th>Móviles</th></tr></thead><tbody>';
+  fs.forEach(function(f,i){var an=vcAntecedentes(f.chofer,s);
+   var exc=(f.ev&&f.ev.length?f.ev.map(function(e){return"+80 "+velDia(e.f)+" · "+e.v+" km/h"+(e.l?" · "+e.l:"");}).join("\n"):"")+(f.otros?(f.ev&&f.ev.length?"\n":"")+f.otros:"");
+   h+='<tr><td class="vel-dias"><b>'+esc(f.chofer)+"</b>"+(f.agregado?'<br><small class="vel-nota">Agregado por Control: '+esc(f.agregado.motivo)+"</small>":"")+"</td><td><b>"+esc(f.accion)+"</b></td>";
+   if(bloq)h+="<td>"+esc(f.estado)+"</td><td>"+esc(f.fecha?velDMY(f.fecha):"—")+'</td><td class="vel-dias">'+esc(f.nota||"—")+"</td>";
+   else h+='<td class="vel-c"><select data-vd="estado" data-s="'+s+'" data-i="'+i+'">'+["Pendiente","En curso","Cerrado"].map(function(e){return"<option"+(e===f.estado?" selected":"")+">"+e+"</option>";}).join("")+'</select></td><td class="vel-c"><input type="date" data-vd="fecha" data-s="'+s+'" data-i="'+i+'" value="'+esc(f.fecha||"")+'"></td><td class="vel-c"><input type="text" maxlength="400" data-vd="nota" data-s="'+s+'" data-i="'+i+'" value="'+esc(f.nota||"")+'" placeholder="Qué se hizo"></td>';
+   h+='<td class="vel-dias vd-exc">'+(exc?esc(exc).replace(/\n/g,"<br>"):"—")+"</td><td>"+esc(f.prioridad)+'</td><td class="vel-dias">'+esc(f.notaControl||"—")+'</td><td class="vel-dias">'+(an.length?esc(an.join(" · ")):"—")+"</td><td>"+esc((f.moviles||[]).join(", ")||"—")+"</td></tr>";});
+  h+="</tbody></table></div></section>";});
+ el.innerHTML=h;}
+function vcCambioDesc(t){var s=t.getAttribute("data-s"),i=Number(t.getAttribute("data-i")),c=t.getAttribute("data-vd"),v=t.value;
+ vcEscribir("d",function(d){var D=d.semanas[s];if(!D||D.retirado||!D.filas||!D.filas[i])return false;var f=D.filas[i];if((f[c]||"")===v)return false;
+   f.hist=f.hist||[];if(f.por)f.hist.push({estado:f.estado,fecha:f.fecha,nota:f.nota,por:f.por,en:f.en});f[c]=v;if(c==="estado"&&v==="Cerrado"&&!f.fecha){var hoy=new Date();f.fecha=hoy.getFullYear()+"-"+("0"+(hoy.getMonth()+1)).slice(-2)+"-"+("0"+hoy.getDate()).slice(-2);}
+   var x=vcFirma();f.por=x.por;f.en=x.en;},"Descargos de velocidades")
+  .then(function(){vcPintarDescargos($(VEL.rol==="descargos"?"vd0-c":"vdes-c"),VEL.rol==="descargos"||vcAdmin());if(VEL.rol!=="descargos")vcAplicar(s);vcAviso("Guardado.");},function(e){vcAviso(acnError(e),true);});}
+// ── Inicio: lee los dos archivos ──
+function vcIniciar(){if(!VEL||!VEL.con||!VEL.con.t)return;var v=VC={ctrl:{v:1,semanas:{}},desc:{v:1,semanas:{}},ok:false,okD:false,err:"",cola:Promise.resolve()};
+ var pc=VEL.rol==="control"?vcLeer("c").then(function(x){v.ctrl=x.d;v.ok=true;},function(e){v.err=acnError(e);}):Promise.resolve();
+ pc.then(function(){return vcLeer("d").then(function(x){v.desc=x.d;v.okD=true;},function(e){v.err=v.err||acnError(e);});}).then(function(){if(VC!==v)return;
+  if(VEL.rol==="control")vcPintarTodo();else vcPintarDescargos($("vd0-c"),true);});}
+
+window.__lysi.vel=function(){return{VEL:VEL,VC:VC};};
 """
