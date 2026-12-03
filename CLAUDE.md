@@ -17,6 +17,7 @@ https://ivanglaguna2006.github.io/LYSI---REPORTES/
 - `motor/nocturna.py`: completa la planilla de circulación nocturna (herramienta «Circulación nocturna» del inicio). Corre en el navegador con Pyodide y desde la consola con `control_nocturna.py`.
 - `control_nocturna.py`: `python3 control_nocturna.py <planilla.xlsx> [salida.xlsx]` guarda `<planilla>_procesado.xlsx` validado contra el original. No publica nada.
 - `motor/velocidades.py`, `motor/velapp.py`, `control_velocidades.py`, `cargar_velocidades.py`: el Informe de velocidades (ver su sección).
+- `motor/ralenti.py`, `cargar_ralenti.py`: la pestaña «Ralentí semanal» del Informe de combustible (ver su sección).
 
 ## Informe de velocidades (semanal)
 
@@ -94,6 +95,48 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
 5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`. Después avisar por mail a las compañeras
    (Gmail de Ivo): solo que hay una semana nueva y cuántos +80 tiene, con el link a la app; sin nombres ni detalles.
 6. Si Filarus pide iniciar sesión o no responde, no se publica: se le avisa a Ivo.
+
+## Ralentí semanal (pestaña del Informe de combustible)
+
+Pedido de Ivo (03/12/2026): una pestaña dentro del Informe de combustible, publicada **cada semana**, solo de ralentí de la
+flota, con seguimiento específico por unidad y el progreso de cada una. Va después de «Evaluación AAAA» en la barra de
+pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pantalla; corre también en Pyodide) y
+`cargar_ralenti.py` (consola). Especificación: proyecto «LYSI app», documento «Ralentí semanal — Especificación».
+
+- **Fuente**: el Resumen de rendimientos de My Scania (el mismo export del mes: hoja `Informe`, encabezados en la fila 4)
+  bajado de **lunes a domingo**. `periodo_archivo()` lee las fechas del encabezado; si son de otra semana, no se carga.
+  Se guarda en `adm["ralenti"]["semanas"][<lunes ISO>] = {n, b, en}` y se vuelca en `<base>/ralenti/<lunes>.xlsx` para
+  armar (`RA.volcar`, que usan `regenerar.py`, `cargar_mes.py`, `cargar_ralenti.py` y la app al procesar en el navegador):
+  **una carga mensual no pierde las semanas**.
+- **Reglas** (las mismas del ralentí del mes): el ralentí ya está dentro de los litros del motor (no se suma); % del
+  consumo = litros de ralentí × 100 / litros del motor; L/h = litros / horas de ralentí; excluidas de la Regla 5 fuera;
+  AE162MR / AE162MN sin puesto, con fila del par. En la semana no hay Filarus para detectar telemetría parcial: con menos
+  de `RALENTI_MIN_MOTOR_L_SEMANA` (120 L) de motor la unidad queda fuera del ranking. La toma de fuerza no se muestra.
+- **Pantalla**: «Semana del …» (indicadores contra la semana anterior y ranking por % del consumo), «Seguimiento por unidad»,
+  «Evolución de la flota» (semana a semana + el dato de cada mes ya publicado), «Por unidad» (tabla de las últimas 12
+  semanas, borde naranja = por encima de la flota esa semana, «Última vs 4 anteriores», y un desplegable por unidad con su
+  gráfico contra la flota, sus semanas y sus meses) y «Semanas anteriores». Tocar una patente en la pestaña lleva a su
+  desplegable (`irHist` reconoce `ral`).
+- **Seguimiento** (lo decide Ivo): `adm["ralenti"]["seguimiento"][patente] = {desde: <lunes>, motivo, alta, hasta?}`. Base =
+  promedio ponderado (litros / motor) de hasta 4 semanas antes de `desde`; si no hay, su primera semana. Se compara con la
+  última semana cargada; que baje es mejora. Terminar un seguimiento no lo borra: pasa a «Seguimientos terminados».
+- `info.ralenti = {semanas, ultima, generado}` alimenta la fila «Ralentí de la flota» del tablero del inicio.
+
+### Carga semanal (lunes, la hace el chat de combustible)
+
+1. `git pull`.
+2. Bajar de My Scania el **Resumen de rendimientos** de la semana anterior: Desde = lunes, Hasta = domingo, toda la flota.
+   Guardar una copia en `Escritorio\LYSI\COMBUSTIBLE\RALENTI\Semana AAAA-MM-DD.xlsx` (lunes de la semana).
+3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_ralenti.py <archivo.xlsx> --semana AAAA-MM-DD`.
+4. Mostrarle a Ivo el control tal como sale (litros, % del consumo, horas, L/h, variación contra la semana anterior, las 5
+   de más ralentí y cómo van las unidades en seguimiento) y **esperar su OK**.
+5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`.
+6. Seguimiento, cuando Ivo lo pida: `--seguir PATENTE --desde AAAA-MM-DD --motivo "…"`, `--terminar PATENTE [--hasta …]`;
+   `--ver` lista semanas y seguimientos; `--quitar-semana AAAA-MM-DD` saca una semana mal cargada. Siempre control primero
+   y `--publicar` con el OK.
+7. Si My Scania pide iniciar sesión, no responde o el archivo es de otro período, no se publica: se le avisa a Ivo.
+8. Primera vez después de este cambio de software: `LYSI_ADMIN=… python3 regenerar.py` (control) y `--publicar`, para
+   que la pestaña aparezca con los datos de cada mes aunque todavía no haya semanas.
 
 ## Circulación nocturna
 

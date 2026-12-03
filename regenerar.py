@@ -17,7 +17,7 @@ import shutil
 import tempfile
 import datetime
 
-from motor import portal as P, armado
+from motor import portal as P, armado, ralenti as RA
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -37,9 +37,19 @@ def armar(adm):
             d = os.path.join(tmp, mid)
             os.makedirs(d, exist_ok=True)
             json.dump(imp, open(os.path.join(d, "importado.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        RA.volcar(adm, tmp)
         return json.loads(armado.procesar(tmp))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def info_ralenti(info, r):
+    """Semanas de ralentí cargadas, para el tablero del inicio."""
+    ids = (r.get("ralenti") or {}).get("ids") or []
+    if ids:
+        info["ralenti"] = {"semanas": ids, "ultima": ids[-1], "generado": r["generado"]}
+    else:
+        info.pop("ralenti", None)
 
 
 def main():
@@ -85,6 +95,7 @@ def main():
     nuevo["info"].update({"meses": ahora, "ids": [m["id"] for m in r["meses"] if not m.get("importado")],
                           "generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M"),
                           "reglas": r["reglas"]})
+    info_ralenti(nuevo["info"], r)
     # se escribe aparte y se reemplaza de una: si algo se corta, datos.json no queda a medias
     with open(ruta + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(nuevo, fh, ensure_ascii=False)

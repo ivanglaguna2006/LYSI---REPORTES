@@ -4,7 +4,7 @@ Lo usan por igual el generador de escritorio y la pantalla de administración (d
 import os
 import json
 import datetime
-from . import calculo as K, render as V, config as C
+from . import calculo as K, render as V, config as C, ralenti as RA
 
 NOMBRES = {"cargas": "cargas de la tarjeta YPF (ReporteConsumos)", "filarus": "km de Filarus (KmRecorridos)",
            "malla": "Informe de combustible de My Scania", "resumen": "Resumen de rendimientos de My Scania"}
@@ -141,7 +141,7 @@ def calcular_todo(base):
     return res, errores, pendientes
 
 
-def html_combustible(res):
+def html_combustible(res, ral=None):
     anios = sorted({r["anio"] for r in res})
     partes, tabs = [], []
     for a in anios:
@@ -162,6 +162,11 @@ def html_combustible(res):
         if comp:
             partes.append(V.anual_html(comp, a, falt, hist))
             tabs.append(f'<span class="sep"></span><button type="button" data-ir="a{a}">Evaluación {a}</button>')
+    if ral is not None:
+        bt, art = RA.html(ral)
+        if art:
+            tabs.append(bt)
+            partes.append(art)
     calc = [r for r in res if not r.get("importado")] or res
     ultimo = calc[-1]
     inicio = f'm{ultimo["anio"]}{ultimo["mes"]:02d}'
@@ -188,8 +193,17 @@ def procesar(base):
             "anulatorios": 0 if imp else len(r["depuracion"]["pares_anulatorios"]), "malla_anterior": bool(k["hay_malla_anterior"]),
             "fuente_odo": k["fuente_odo"], "fuente_filarus": k["fuente_filarus"],
         })
+    ral = None
+    try:
+        dr = RA.cargar(base)
+        errores.extend(dr["errores"])
+        ral = RA.armar(dr, res)
+        out["ralenti"] = RA.control(ral)
+        out["ralenti"]["ids"] = [s["id"] for s in ral["S"]]
+    except Exception as ex:
+        errores.append(f"Ralentí semanal: no se pudo armar. Detalle: {type(ex).__name__}: {ex}")
     if res:
-        out["html"] = html_combustible(res)
+        out["html"] = html_combustible(res, ral)
     g = os.path.join(base, "gastos")
     if os.path.isdir(g) and os.listdir(g):
         from . import gastos as G

@@ -15,7 +15,8 @@ import shutil
 import tempfile
 import datetime
 
-from motor import portal as P, armado
+from motor import portal as P, armado, ralenti as RA
+from regenerar import info_ralenti
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 TIPOS = ["cargas", "filarus", "malla", "resumen"]
@@ -83,6 +84,7 @@ def main():
             d = os.path.join(tmp, mid)
             os.makedirs(d, exist_ok=True)
             json.dump(imp, open(os.path.join(d, "importado.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        RA.volcar(adm, tmp)
         r = json.loads(armado.procesar(tmp))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -117,7 +119,8 @@ def main():
     nuevo["info"] = {"meses": [m["nombre"] for m in r["meses"]], "ids": [m["id"] for m in r["meses"] if not m.get("importado")],
                      "generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M"),
                      "reglas": r["reglas"]}
-    for k in ("gastos", "gastos_fecha", "gastos_orig"):
+    info_ralenti(nuevo["info"], r)
+    for k in ("gastos", "gastos_fecha", "gastos_orig", "velocidades"):
         if (datos.get("info") or {}).get(k):
             nuevo["info"][k] = datos["info"][k]
     # se escribe aparte y se reemplaza de una: si algo se corta, datos.json no queda a medias

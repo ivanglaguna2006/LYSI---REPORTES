@@ -77,3 +77,6 @@ EVAL_MIN_KM_MES = 3000
 # Ralentí (Resumen de My Scania, mes calendario): por debajo de estos litros de motor en el mes la unidad
 # no entra en los rankings de porcentaje de ralentí (con poco consumo el porcentaje no dice nada).
 RALENTI_MIN_MOTOR_L = 500
+# Ralentí semanal (Resumen de My Scania, lunes a domingo): con menos litros de motor en la semana la unidad no entra
+# en el ranking semanal. Es el mínimo mensual llevado a una semana (500 L / ~4,3 semanas ≈ 120 L).
+RALENTI_MIN_MOTOR_L_SEMANA = 120

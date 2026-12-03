@@ -211,6 +211,12 @@ CSS_HOJAS = r"""
 """
 
 CSS_ACN = r"""
+#ral .chart{max-width:780px}
+.ral-seg{border:1px solid var(--ln);border-radius:6px;padding:4px 16px 10px;margin:14px 0}
+.ral-seg h3{margin:12px 0 4px}
+.ral-seg h3 .kd{font-size:14px;margin-left:8px;display:inline}
+td .kd{display:inline;margin:0;font-size:inherit}
+details.hist h4{font:600 15px var(--ti);margin:14px 13px 6px}
 .acn-col{white-space:normal!important;min-width:280px;vertical-align:top}
 th.acn-col{min-width:280px}
 .acn-it{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;padding:5px 0;border-bottom:1px solid var(--ln);font-size:13px;line-height:1.35}
@@ -480,8 +486,17 @@ function pintarEstado(){var el=$("estado");if(!CARGADO||FALLO||!LYSI.info){el.hi
   return d>=16?["pend","Pendiente","Falta el corte del 16"]:["curso","En curso","Primer corte: 16 de "+MESES[m]];}
  var h='<table><thead><tr><th scope="col">Reporte</th><th scope="col">'+esc(nom(ant))+'</th><th scope="col">'+esc(nom(act))+"<small>mes en curso</small></th></tr></thead><tbody>"
   +'<tr><th scope="row">Informe de combustible<small>Mensual</small></th>'+celda(eComb(ant))+celda(eComb(act))+"</tr>"
-  +'<tr><th scope="row">Informe de mantenimiento<small>Quincenal</small></th>'+celda(eRes(ant))+celda(eRes(act))+"</tr>"+velEstadoFila(nom,act,ant)+"</tbody></table>";
+  +'<tr><th scope="row">Informe de mantenimiento<small>Quincenal</small></th>'+celda(eRes(ant))+celda(eRes(act))+"</tr>"+velEstadoFila(nom,act,ant)+ralEstadoFila(act,ant)+"</tbody></table>";
  $("est-l").innerHTML=h;$("est-hoy").textContent="Hoy: "+d+" de "+MESES[m]+" de "+y;el.hidden=false;}
+// Ralentí semanal (pestaña del Informe de combustible): semanas lunes a domingo ya cerradas de cada mes.
+function ralEstadoFila(act,ant){var inf=(LYSI.info||{}).ralenti;if(!inf||!inf.semanas)return"";
+ function celda(c){return'<td><span class="estc '+c[0]+'">'+esc(c[1])+"</span>"+(c[2]?"<small>"+esc(c[2])+"</small>":"")+"</td>";}
+ function lunes(i){var yy=Math.floor((i-1)/12),mm=i-yy*12,hoy=new Date(),out=[],d=new Date(yy,mm-1,1);while(d.getDay()!==1)d.setDate(d.getDate()+1);
+  for(;d.getMonth()===mm-1;d.setDate(d.getDate()+7)){var fin=new Date(d);fin.setDate(fin.getDate()+7);if(fin<=hoy)out.push(d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2));}return out;}
+ function e(i){var ls=lunes(i),ok=ls.filter(function(s){return inf.semanas.indexOf(s)>=0;}).length;
+  if(!ls.length)return["curso","En curso","La primera semana cierra el domingo"];if(ok===ls.length)return["ok",ok+(ok===1?" semana":" semanas"),i===act?"Al día":""];
+  return[ok?"curso":"pend",ok+" de "+ls.length+" semanas",ok?"Faltan "+(ls.length-ok):"Falta cargarlas"];}
+ return'<tr><th scope="row">Ralentí de la flota<small>Semanal · dentro de Combustible</small></th>'+celda(e(ant))+celda(e(act))+"</tr>";}
 // Ver u ocultar la contraseña mientras se escribe.
 function ojo(inp,ver){inp.type=ver?"text":"password";var o=inp.parentNode.querySelector(".ojo");
  if(o){o.setAttribute("aria-pressed",ver?"true":"false");o.setAttribute("aria-label",ver?"Ocultar la contraseña":"Mostrar la contraseña");}}
@@ -856,8 +871,8 @@ function abrirFicha(u){var M={},claves={},G={},ord=[],otros=[],faltan=[],k,act=C
  Array.prototype.forEach.call($("ficha-c").querySelectorAll(".acn-col"),function(x){x.remove();});if(ACN){ACN_F=claves;acnFicha();acnRefrescar();}var f=$("ficha");f.hidden=false;f.querySelector(".fi").scrollTop=0;document.body.style.overflow="hidden";enfocar($("ficha-x"));}
 // Dentro de un mes de Combustible, tocar una patente lleva a su bloque en «Historial de cargas» de ese mes.
 // Fuera de un mes (evaluación anual, mantenimiento, acciones) o si la unidad no tiene bloque, se abre la ficha.
-function irHist(td,u){var ap=td.closest(".apartado");if(!ap||!/^m\d{6}$/.test(ap.id))return false;
- var sec=document.getElementById(ap.id+"-historial");if(!sec)return false;
+function irHist(td,u){var ap=td.closest(".apartado");if(!ap||!(/^m\d{6}$/.test(ap.id)||ap.id==="ral"))return false;
+ var sec=document.getElementById(ap.id==="ral"?"ral-unidades":ap.id+"-historial");if(!sec)return false;
  var d=sec.querySelector('details[data-u="'+u+'"]');
  if(!d){var M={};mapaUnidades(ap,M);if(M[u])d=sec.querySelector('details[data-u="'+M[u]+'"]');}
  if(!d||td.closest("details")===d)return false;
@@ -1095,6 +1110,9 @@ function procesar(){var el=$("proc-estado");$("procesar").disabled=true;$("proc-
     Object.keys(ADM.fuentes).forEach(function(id){p.FS.mkdirTree("/datos/"+id);var f=ADM.fuentes[id];Object.keys(f).forEach(function(k){p.FS.writeFile("/datos/"+id+"/"+k+".xlsx",b64(f[k].b));});
      if(ADM.ajustes[id])p.FS.writeFile("/datos/"+id+"/ajustes.json",JSON.stringify(ADM.ajustes[id]));});
     Object.keys(ADM.importados).forEach(function(id){p.FS.mkdirTree("/datos/"+id);p.FS.writeFile("/datos/"+id+"/importado.json",JSON.stringify(ADM.importados[id]));});
+    var RAL=ADM.ralenti||{};if(RAL.semanas&&Object.keys(RAL.semanas).length||RAL.seguimiento&&Object.keys(RAL.seguimiento).length){p.FS.mkdirTree("/datos/ralenti");
+     Object.keys(RAL.semanas||{}).forEach(function(id){p.FS.writeFile("/datos/ralenti/"+id+".xlsx",b64(RAL.semanas[id].b));});
+     if(RAL.seguimiento&&Object.keys(RAL.seguimiento).length)p.FS.writeFile("/datos/ralenti/seguimiento.json",JSON.stringify(RAL.seguimiento));}
     if(GAS.length){p.FS.mkdirTree("/datos/gastos");GAS.forEach(function(x,i){p.FS.writeFile("/datos/gastos/"+i+"_"+x.n.replace(/[^\w.\- ]/g,"_"),b64(x.b));});}
     return JSON.parse(p.runPython("from motor import armado\narmado.procesar('/datos')"));});})
   .then(function(r){RES=r;$("procesar").disabled=false;pintarRes();})
@@ -1219,6 +1237,7 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
     var cajas={},k;for(k in (LYSI.cajas||{}))cajas[k]=LYSI.cajas[k];cajas.combustible=c1;if(cgx)cajas.gastos=cgx;if(CACC)cajas.acciones=CACC;else delete cajas.acciones;if(VS){cajas.velocidades=VS.cajas.velocidades;cajas.vel_descargos=VS.cajas.vel_descargos;}
     var nuevo={v:conMails()?3:2,iter:ITER_APP,pyodide:LYSI.pyodide,cajas:cajas,admin:c2,info:{meses:RES.meses.map(function(m){return m.nombre;}),ids:RES.meses.filter(function(m){return !m.importado;}).map(function(m){return m.id;}),generado:RES.generado,reglas:RES.reglas}};
     if(hayV&&LYSI.info&&LYSI.info.velocidades)nuevo.info.velocidades=LYSI.info.velocidades;
+    var rids=(RES.ralenti&&RES.ralenti.ids)||[];if(rids.length)nuevo.info.ralenti={semanas:rids,ultima:rids[rids.length-1],generado:RES.generado};
     var dg=(RES.gastos&&RES.gastos.html)?RES.gastos.descripcion:(LYSI.info&&LYSI.info.gastos);if(cgx&&dg){nuevo.info.gastos=dg;var df=(RES.gastos&&RES.gastos.html)?RES.generado:(LYSI.info&&LYSI.info.gastos_fecha);if(df)nuevo.info.gastos_fecha=df;if(!(RES.gastos&&RES.gastos.html)&&LYSI.info&&LYSI.info.gastos_orig)nuevo.info.gastos_orig=LYSI.info.gastos_orig;}
     var AVISO="";if(ORIG&&ORIG._sin){var sin=ORIG._sin;delete ORIG._sin;delete ORIG._err;var quedan=(nuevo.info.gastos_orig||[]).filter(function(t){return sin.indexOf(t)<0;});
      if(quedan.length)nuevo.info.gastos_orig=quedan;else delete nuevo.info.gastos_orig;if(!Object.keys(ORIG).length)ORIG=null;
@@ -1290,7 +1309,7 @@ def fuentes_py():
     """Código del motor que viaja dentro de la aplicación para correr en el navegador."""
     base = os.path.dirname(__file__)
     out = {}
-    for n in ["__init__", "config", "fuentes", "calculo", "render", "armado", "gastos", "renpre", "nocturna", "velocidades"]:
+    for n in ["__init__", "config", "fuentes", "calculo", "render", "armado", "gastos", "renpre", "nocturna", "velocidades", "ralenti"]:
         out[f"motor/{n}.py"] = open(os.path.join(base, n + ".py"), encoding="utf-8").read()
     return out
 
