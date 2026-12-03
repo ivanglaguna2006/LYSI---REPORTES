@@ -380,14 +380,14 @@ function vcAplicar(s){var pid="v"+s.replace(/-/g,""),art=$(pid);if(!art||!VC)ret
  if(VEL.d.generado)h+='<span class="vel-ok cerr">Publicada el '+esc(VEL.d.generado)+"</span>";
  $(pid+"-est").innerHTML=h;
  vcPintarControl(s);vcPintarResumen(s);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
-function vcPintarControl(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-ctl");if(!el)return;var C=vcSem(s),f=vcFaltan(s),adm=vcAdmin(),h="";
+function vcPintarControl(s){var pid="v"+s.replace(/-/g,""),el=$(pid+"-ctl");if(!el)return;var C=vcSem(s),f=vcFaltan(s),adm=vcAdmin(),puede=adm||!!(VEL&&VEL.rol==="control"&&VEL.ed),h="";
  if(!VC.ok){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer el control guardado.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
  var listos=f.total-f.sin;h+='<p class="vel-prog"><b>'+listos+" de "+f.total+"</b> excesos +80 con resultado del disco"+(f.det?" · <b>"+f.det+"</b> sin el detalle obligatorio":"")+".</p>";
  var n=C.nota||{};h+='<label class="vel-lbl" for="'+pid+'-nota">Detalle de la semana <small>(lo que no es de un evento)</small></label><textarea id="'+pid+'-nota" class="vel-ta" data-vc-nota="'+s+'" maxlength="1500"'+(C.ok?" disabled":"")+">"+esc(n.t||"")+"</textarea>"+(n.por?'<p class="vel-nota">Último cambio: '+esc(vcQuien(n.por))+" el "+esc(vcFecha(n.en))+"</p>":"");
  h+='<div class="vel-acc">';
- if(!C.ok){var listo=f.total===0||(f.sin===0&&f.det===0);h+='<button type="button" class="btn pri" data-vc-a="ok" data-s="'+s+'"'+(listo?"":" disabled")+">Informe controlado</button>"+(listo?'<span class="vel-nota">Al confirmar, los resultados quedan bloqueados y se arma el resumen de prioridades.</span>':'<span class="vel-nota">Se habilita cuando todos los +80 tienen resultado del disco (y detalle si no coincide).</span>');}
- else{h+='<span class="vel-nota">Resultados bloqueados.'+(adm?"":" Solo Administración puede reabrir la semana.")+"</span>";}
- if(adm&&(C.ok||(C.res&&C.res.enviado)))h+='<span class="vel-reab"><input type="text" maxlength="200" placeholder="Motivo para reabrir" data-vc-motivo="'+s+'" aria-label="Motivo para reabrir"><button type="button" class="btn mini" data-vc-a="reabrir" data-s="'+s+'">'+(C.res&&C.res.enviado?"Reabrir el resumen":"Reabrir el control")+"</button></span>";
+ if(!C.ok){var listo=f.total===0||(f.sin===0&&f.det===0);h+='<button type="button" class="btn pri" data-vc-a="ok" data-s="'+s+'"'+(listo?"":" disabled")+">Informe controlado</button>"+(listo?'<span class="vel-nota">Al confirmar, los resultados quedan bloqueados y se arma el resumen de prioridades. Si hace falta corregir, se puede reabrir con un motivo.</span>':'<span class="vel-nota">Se habilita cuando todos los +80 tienen resultado del disco (y detalle si no coincide).</span>');}
+ else{h+='<span class="vel-nota">Resultados bloqueados.'+(puede?(C.res&&C.res.enviado?" Para cambiar algo, retirá el envío con un motivo: Descargos lo ve «En revisión por Control» y se conservan sus estados.":" Para corregir algo, reabrí el control con un motivo."):" Solo Control o Administración pueden reabrir la semana.")+"</span>";}
+ if(puede&&(C.ok||(C.res&&C.res.enviado)))h+='<span class="vel-reab"><input type="text" maxlength="200" placeholder="Motivo para reabrir" data-vc-motivo="'+s+'" aria-label="Motivo para reabrir"><button type="button" class="btn mini" data-vc-a="reabrir" data-s="'+s+'">'+(C.res&&C.res.enviado?"Retirar el envío a Descargos":"Reabrir el control")+"</button></span>";
  h+="</div>";
  if(C.reab&&C.reab.length)h+='<p class="vel-nota">Reaperturas: '+C.reab.map(function(r){return esc(vcFecha(r.en))+" por "+esc(vcQuien(r.por))+" («"+esc(r.motivo)+"»)";}).join(" · ")+"</p>";
  el.innerHTML=h;}
@@ -412,7 +412,7 @@ function vcPintarResumen(s){var pid="v"+s.replace(/-/g,""),sec=$(pid+"-res");if(
   (w.grupos80||[]).forEach(function(g){if(g.chofer!=="Sin chofer"&&!cand[g.chofer])cand[g.chofer]="+80 de la semana";});
   var ks=Object.keys(cand).filter(function(c){return!ya[c];}).sort();
   h+='<div class="vel-agr"><label for="'+pid+'-agr">Agregar chofer</label><select id="'+pid+'-agr"><option value="">Elegí…</option>'+ks.map(function(c){return'<option value="'+esc(c)+'">'+esc(c)+" — "+esc(cand[c])+"</option>";}).join("")+'</select><input type="text" maxlength="200" id="'+pid+'-agrm" placeholder="Motivo (obligatorio)"><button type="button" class="btn mini" data-vc-a="agregar" data-s="'+s+'">Agregar</button></div>';
-  h+='<div class="vel-acc"><button type="button" class="btn pri" data-vc-a="enviar" data-s="'+s+'">Enviar a Descargos</button><span class="vel-nota">La lista queda firmada con tu mail y la fecha, y pasa a Descargos.</span></div>';}
+  h+='<div class="vel-acc"><button type="button" class="btn pri" data-vc-a="enviar" data-s="'+s+'">Enviar a Descargos</button><span class="vel-nota">La lista queda firmada con tu mail y la fecha, y pasa a Descargos. Si hace falta corregirla, se puede retirar el envío con un motivo.</span></div>';}
  el.innerHTML=h;}
 function vcPintarTodo(){if(!VEL||!VEL.d)return;Object.keys(VEL.d.semanas).forEach(vcAplicar);if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());}
 // ── Acciones ──

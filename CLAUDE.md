@@ -70,8 +70,10 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   `PARAMETROS`, reincidente = Coincide en las N semanas anteriores; «Sin disco» aparte); Laura cambia prioridad/acción,
   saca o agrega choferes con motivo, nota, y «Enviar a Descargos». Natalia ve la lista por semana (con días, velocidades,
   lugares, nota de Control y antecedentes) y registra Estado (Pendiente / En curso / Cerrado), fecha y resultado; todos
-  en Cerrado = semana Cerrada. Administración = mail con los dos permisos (Ivo): reabre con motivo («Reabrir el control»
-  o «Reabrir el resumen»; Natalia ve «En revisión por Control» hasta que se reenvía, y se conservan sus estados).
+  en Cerrado = semana Cerrada. Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
+  motivo: «Retirar el envío a Descargos» (vuelve a Controlado; Natalia ve «En revisión por Control» hasta que se reenvía,
+  y se conservan sus estados) y «Reabrir el control» (vuelve a En control y se pueden cambiar o borrar resultados del
+  disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
   Estados: En control → Controlado → Enviado a descargos → Cerrada.
 - Las dos maestras rotan en cada publicación (`velSellar` en la app, `V.sellar` en Python); `publicar()` de
   Combustible también las re-sella y re-envuelve los accesos, así que un mail nuevo con permiso entra al publicar.
