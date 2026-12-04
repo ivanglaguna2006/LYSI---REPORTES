@@ -160,10 +160,11 @@ def main():
             continue
         var = "" if s["var_pp"] is None else f" · {'+' if s['var_pp'] >= 0 else '−'}{num(abs(s['var_pp']), 1)} pp vs semana anterior"
         print(f"  Semana del {s['semana']}: {s['unidades']} unidades · {num(s['litros'])} L en ralentí · {pct(s['pct'])} del consumo del motor · "
-              f"{num(s['horas'])} h · {num(s['lh'], 2)} L/h{var}")
+              f"{num(s['horas'])} h · {pct(s['pct_t'])} del tiempo de motor (ideal {num(s['ideal_pct_t'])} %) · {num(s['lh'], 2)} L/h{var}")
         print(f"  Fuera del ranking (poco motor o par gemelo): {s['sin_rankear']}")
+        print("  Las 5 de más litros en ralentí:")
         for t in s["top"]:
-            print(f"    {t['unidad']:8s} {pct(t['pct'])} del consumo · {num(t['litros'], 1)} L · {num(t['lh'], 2)} L/h")
+            print(f"    {t['unidad']:8s} {num(t['litros'], 1)} L · {pct(t['pct'])} del consumo · {num(t['lh'], 2)} L/h")
     for x in c["seguimiento"]:
         if x["hasta"]:
             continue

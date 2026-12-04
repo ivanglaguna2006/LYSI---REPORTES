@@ -160,7 +160,13 @@ def html_combustible(res, ral=None):
         comp = [r for r in ms if r.get("comparable", True)]
         hist = [r for r in ms if not r.get("comparable", True)]
         if comp:
-            partes.append(V.anual_html(comp, a, falt, hist))
+            ral_a = ""
+            if ral is not None:
+                try:
+                    ral_a = RA.anual_html(ral, solo=a, pre=f"ev{a}")
+                except Exception:
+                    ral_a = ""
+            partes.append(V.anual_html(comp, a, falt, hist, ral_a))
             tabs.append(f'<span class="sep"></span><button type="button" data-ir="a{a}">Evaluación {a}</button>')
     if ral is not None:
         bt, art = RA.html(ral)

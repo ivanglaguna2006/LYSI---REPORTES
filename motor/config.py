@@ -80,3 +80,6 @@ RALENTI_MIN_MOTOR_L = 500
 # Ralentí semanal (Resumen de My Scania, lunes a domingo): con menos litros de motor en la semana la unidad no entra
 # en el ranking semanal. Es el mínimo mensual llevado a una semana (500 L / ~4,3 semanas ≈ 120 L).
 RALENTI_MIN_MOTOR_L_SEMANA = 120
+# Ralentí: objetivo de la flota en % del tiempo de funcionamiento del motor (horas de ralentí × 100 / horas de motor).
+# Lo fijó Ivo (04/12/2026). Es la línea «ideal» del gráfico anual de la pestaña Ralentí semanal.
+RALENTI_IDEAL_PCT_TIEMPO = 20.0

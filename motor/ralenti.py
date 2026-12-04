@@ -149,7 +149,7 @@ def semana(df):
     mh = float(pd.to_numeric(W.motor_h, errors="coerce").sum())
     T = {"litros": rl, "horas": rh, "motor": mo, "motor_h": mh, "unidades": int(len(W)),
          "pct": rl * 100 / mo if mo else None, "pct_t": rh * 100 / mh if mh else None, "lh": rl / rh if rh else None}
-    return W.sort_values("pct", ascending=False).reset_index(drop=True), T
+    return W.sort_values(["ral_l", "pct"], ascending=False).reset_index(drop=True), T
 
 
 def armar(datos, res=None):
@@ -274,7 +274,7 @@ COLS_U = [("Motor L", "r"), ("Horas ralentí", "r"), ("% del tiempo de motor", "
 
 
 def ranking(s, prev, seg):
-    """Tabla de una semana: ranking por % del consumo, después las que no rankean."""
+    """Tabla de una semana: ranking por litros de ralentí (de mayor a menor), después las que no rankean."""
     W = s["W"]
     Wp = prev["W"].set_index("unidad") if prev else None
     def var(r):
@@ -325,10 +325,129 @@ def kpis_semana(s, prev):
     return ('<div class="kpis">'
             + kpi(n(T["litros"]), "litros en ralentí", "toda la flota en la semana", v("litros", rel=True))
             + kpi(n(T["pct"], 1) + NB + "%", "del consumo del motor", "litros de ralentí × 100 / litros del motor", v("pct", 1))
-            + kpi(n(T["horas"]), "horas en ralentí", (n(T["pct_t"], 1) + NB + "% del tiempo de motor") if T["pct_t"] is not None else "", v("horas", rel=True))
+            + (kpi(n(T["pct_t"], 1) + NB + "%", "del tiempo de motor", f"en ralentí · ideal de la flota {n(C.RALENTI_IDEAL_PCT_TIEMPO, 0)}{NB}%",
+                   v("pct_t", 1) + (lambda d: f'<div class="kd {"kd-p" if d > 0 else "kd-m"}">{n(abs(d), 1)}{NB}pp {"por encima" if d > 0 else "por debajo"} del ideal</div>'
+                                    if abs(d) >= 0.05 else '<div class="kd">en el ideal</div>')(T["pct_t"] - C.RALENTI_IDEAL_PCT_TIEMPO))
+               if T["pct_t"] is not None else "")
+            + kpi(n(T["horas"]), "horas en ralentí", f"de {n(T['motor_h'])} h de motor" if T.get("motor_h") else "", v("horas", rel=True))
             + kpi(n(T["lh"], 2), "litros por hora", "en ralentí", v("lh", 2))
             + kpi(str(T["unidades"]), "unidades con motor", "en el Resumen de My Scania", "")
             + "</div>")
+
+
+MESES_C = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+
+def anio_datos(A, anio):
+    """Mes a mes del año: el dato del Informe de combustible de cada mes publicado; si el mes todavía no está
+    publicado, la suma de las semanas cargadas cuyo lunes cae en ese mes (parcial)."""
+    meses = {m["id"]: m for m in A["meses"]}
+    out = []
+    for k in range(1, 13):
+        mid = f"{anio}-{k:02d}"
+        m = meses.get(mid)
+        if m and m["T"].get("motor_h"):
+            T = m["T"]
+            out.append({"mes": k, "horas": T["horas"], "motor_h": T["motor_h"], "litros": T["litros"], "motor_l": T["motor_l"],
+                        "fuente": "mes", "semanas": 0})
+            continue
+        ws = [s for s in A["S"] if s["id"].startswith(mid)]
+        h = sum(s["T"]["horas"] or 0 for s in ws)
+        mh = sum(s["T"]["motor_h"] or 0 for s in ws)
+        if ws and mh:
+            out.append({"mes": k, "horas": h, "motor_h": mh, "litros": sum(s["T"]["litros"] for s in ws),
+                        "motor_l": sum(s["T"]["motor"] for s in ws), "fuente": "semanas", "semanas": len(ws)})
+        else:
+            out.append({"mes": k, "horas": None, "motor_h": None, "litros": None, "motor_l": None, "fuente": None, "semanas": 0})
+    for x in out:
+        x["pct_t"] = x["horas"] * 100 / x["motor_h"] if x["motor_h"] else None
+        x["pct_c"] = x["litros"] * 100 / x["motor_l"] if x["motor_l"] else None
+    return out
+
+
+def svg_anual(D, ideal, anio, pre="ral"):
+    """Barras del % del tiempo de motor en ralentí, Ene a Dic, con la línea del ideal. Verde = en o bajo el ideal,
+    naranja = por encima. Rayada = mes todavía no publicado, armado con las semanas cargadas."""
+    W, Hh, ml, mr, mt, mb = 720, 250, 44, 74, 26, 30
+    vals = [x["pct_t"] for x in D if x["pct_t"] is not None]
+    hi = max(vals + [ideal]) * 1.18
+    hi = max(10, (int(hi / 5) + 1) * 5)
+    Y = lambda v: mt + (Hh - mt - mb) * (1 - v / hi)
+    paso = (W - ml - mr) / 12
+    bw = paso * 0.62
+    g = []
+    for j in range(0, int(hi) + 1, 5 if hi <= 40 else 10):
+        g.append(f'<line x1="{ml}" x2="{W - mr}" y1="{Y(j):.1f}" y2="{Y(j):.1f}" stroke="#e3e6e3"/>'
+                 f'<text x="{ml - 6}" y="{Y(j) + 4:.1f}" text-anchor="end" class="ax">{j}</text>')
+    b = []
+    for i, x in enumerate(D):
+        cx = ml + paso * i + paso / 2
+        b.append(f'<text x="{cx:.1f}" y="{Hh - 9}" text-anchor="middle" class="ax">{MESES_C[i]}</text>')
+        v = x["pct_t"]
+        if v is None:
+            continue
+        col = "#E65100" if v > ideal + 1e-9 else "#2E7D32"
+        par = x["fuente"] == "semanas"
+        fill = f'url(#{pre}-ray-{"n" if v > ideal + 1e-9 else "v"})' if par else col
+        tit = (f"{MESES_C[i]} {anio}: {n(v, 1)} % del tiempo de motor en ralentí · {n(x['horas'])} h de {n(x['motor_h'])} h de motor"
+               + (f" · parcial, {x['semanas']} semana" + ("" if x["semanas"] == 1 else "s") if par else ""))
+        b.append(f'<rect x="{cx - bw / 2:.1f}" y="{Y(v):.1f}" width="{bw:.1f}" height="{Y(0) - Y(v):.1f}" fill="{fill}" stroke="{col}" stroke-width="{1.5 if par else 0}" rx="2">'
+                 f'<title>{e(tit)}</title></rect>'
+                 f'<text x="{cx:.1f}" y="{Y(v) - 6:.1f}" text-anchor="middle" class="dl">{n(v, 1)}</text>')
+    yi = Y(ideal)
+    li = (f'<line x1="{ml}" x2="{W - mr}" y1="{yi:.1f}" y2="{yi:.1f}" stroke="#1A1A1A" stroke-width="2" stroke-dasharray="7 5"/>'
+          f'<text x="{W - mr + 6}" y="{yi + 4:.1f}" class="dl">Ideal {n(ideal, 0)} %</text>')
+    defs = (f'<defs><pattern id="{pre}-ray-n" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><rect width="3" height="6" fill="#E65100"/></pattern>'
+            f'<pattern id="{pre}-ray-v" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><rect width="3" height="6" fill="#2E7D32"/></pattern></defs>')
+    ley = ('<div class="ley"><div class="le"><i style="background:#2E7D32"></i>En el ideal o por debajo</div>'
+           '<div class="le"><i style="background:#E65100"></i>Por encima del ideal</div>'
+           '<div class="le"><i style="width:22px;height:3px;border-radius:0;background:repeating-linear-gradient(90deg,#1A1A1A 0 7px,transparent 7px 12px)"></i>Ideal de la flota</div>'
+           + ('<div class="le"><i style="background:repeating-linear-gradient(45deg,#2E7D32 0 3px,#fff 3px 6px);border:1px solid #2E7D32"></i>Mes no publicado: con las semanas cargadas</div>'
+              if any(x["fuente"] == "semanas" for x in D) else "") + "</div>")
+    return (f'<svg class="chart" viewBox="0 0 {W} {Hh}" role="img" aria-label="Ralentí de la flota en {anio}: % del tiempo de motor, mes a mes, contra el ideal de {n(ideal, 0)} %">'
+            f'{defs}{"".join(g)}{"".join(b)}{li}</svg>{ley}')
+
+
+def anual_html(A, solo=None, pre="ral"):
+    """Un gráfico por año con datos: % del tiempo de motor de toda la flota en ralentí, mes a mes, contra el ideal.
+    solo = un año (para la pestaña Evaluación AAAA): ese año solo, sin repetir el título del año."""
+    ideal = C.RALENTI_IDEAL_PCT_TIEMPO
+    anios = sorted({m["id"][:4] for m in A["meses"]} | {s["id"][:4] for s in A["S"]}, reverse=True)
+    if solo is not None:
+        anios = [a for a in anios if a == str(solo)]
+    out = []
+    for anio in anios:
+        D = anio_datos(A, anio)
+        con = [x for x in D if x["pct_t"] is not None]
+        if not con:
+            continue
+        h, mh = sum(x["horas"] for x in con), sum(x["motor_h"] for x in con)
+        rl, ml_ = sum(x["litros"] for x in con), sum(x["motor_l"] for x in con)
+        acum = h * 100 / mh if mh else None
+        dif = acum - ideal if acum is not None else None
+        sob = [MESES_C[x["mes"] - 1] for x in con if x["pct_t"] > ideal + 1e-9]
+        lead = (f'<p class="lead">En {anio}, la flota estuvo en ralentí el <strong>{n(acum, 1)}{NB}% del tiempo de motor</strong> '
+                f'({n(h)} h de {n(mh)} h), ' + (f'{n(abs(dif), 1)}{NB}pp {"por encima" if dif > 0 else "por debajo"} del ideal de {n(ideal, 0)}{NB}%. '
+                                               if abs(dif) >= 0.05 else f'justo en el ideal de {n(ideal, 0)}{NB}%. ')
+                + f'Esos {n(rl)} L de ralentí son el {n(rl * 100 / ml_, 1)}{NB}% del consumo del motor.</p>')
+        filas = [[f"<b>{MESES_C[x['mes'] - 1]}</b>", n(x["horas"]), n(x["motor_h"]), n(x["pct_t"], 1) + NB + "%",
+                  n(x["pct_t"] - ideal, 1, True) + NB + "pp", n(x["litros"]), n(x["pct_c"], 1) + NB + "%",
+                  "Informe del mes" if x["fuente"] == "mes" else f"{x['semanas']} semana" + ("" if x["semanas"] == 1 else "s") + " (parcial)"]
+                 for x in con]
+        filas.append({"cls": "tot", "c": [f"Año {anio}", n(h), n(mh), n(acum, 1) + NB + "%", n(dif, 1, True) + NB + "pp", n(rl),
+                                          n(rl * 100 / ml_, 1) + NB + "%", f"{len(con)} mes" + ("" if len(con) == 1 else "es")]})
+        out.append(("" if solo is not None else f'<h3>Año {anio} — % del tiempo de motor en ralentí, mes a mes</h3>') + lead
+                   + (f'<p class="nota">Meses por encima del ideal: {", ".join(sob)}.</p>' if sob else "")
+                   + svg_anual(D, ideal, anio, pre)
+                   + '<details class="hist"><summary><b>Los números de cada mes</b></summary>'
+                   + tabla([("Mes", "l"), ("Horas ralentí", "r"), ("Horas motor", "r"), ("% del tiempo de motor", "r"), ("vs ideal", "r"),
+                            ("Litros ralentí", "r"), ("% del consumo del motor", "r"), ("Fuente", "l")], filas) + "</details>")
+    if not out:
+        return ""
+    return (f'<div class="ral-anual"><p class="nota">Toda la flota: horas de ralentí × 100 / horas de funcionamiento del motor (el mismo indicador que My Scania muestra '
+            f'como «Ralentí, % del tiempo de funcionamiento del motor»). El ideal de la flota es {n(ideal, 0)}{NB}%. Cada mes sale del Informe de combustible '
+            'de ese mes (Resumen de My Scania del mes calendario, sin las unidades de telemetría parcial). Si el mes todavía no está publicado, '
+            'se arma con las semanas cargadas (la semana va al mes de su lunes) y la barra se ve rayada.</p>' + "".join(out) + "</div>")
 
 
 def seguimiento_html(A):
@@ -483,7 +602,7 @@ def semanas_html(A):
         s, prev = S[i], (S[i - 1] if i else None)
         out.append(f'<details class="hist"><summary><b>Semana del {etq(s["id"], True)}</b> <span class="sm">{n(s["T"]["litros"])} L · '
                    f'{n(s["T"]["pct"], 1)}{NB}% del consumo</span></summary>{ranking(s, prev, A["seg"])}</details>')
-    return '<p class="nota">El ranking de cada semana anterior, tal como quedó.</p>' + "".join(out)
+    return '<p class="nota">El ranking de cada semana anterior, por litros de ralentí.</p>' + "".join(out)
 
 
 def html(A):
@@ -496,10 +615,14 @@ def html(A):
     if S:
         s, prev = S[-1], (S[-2] if len(S) > 1 else None)
         sec.append(("semana", f"Semana del {etq(s['id'], True)}", kpis_semana(s, prev)
-                    + f'<h3>Ranking por % del consumo del motor</h3><p class="nota">Resumen de rendimientos de My Scania, lunes a domingo, todas sus unidades. '
+                    + f'<h3>Ranking por litros de ralentí</h3><p class="nota">De mayor a menor según los litros que cada unidad quemó en ralentí en la semana. Resumen de rendimientos de My Scania, lunes a domingo, todas sus unidades. '
                     f'El ralentí ya está dentro de los litros del motor: no se suma. L/h = litros de ralentí / horas de ralentí. Fuera del ranking: menos de '
                     f'{n(C.RALENTI_MIN_MOTOR_L_SEMANA)} L de motor en la semana y el par gemelo (va en su propia fila). La toma de fuerza no se muestra.</p>'
                     + ranking(s, prev, A["seg"])))
+    an = anual_html(A)
+    if an:
+        sec.append(("anio", "Ralentí del año vs ideal", an))
+    if S:
         sec.append(("seguimiento", "Seguimiento por unidad", seguimiento_html(A)))
     sec.append(("flota", "Evolución de la flota", flota_html(A) if S or A["meses"] else ""))
     if S:
@@ -523,7 +646,7 @@ def control(A):
     for i, s in enumerate(A["S"]):
         T, P = s["T"], (A["S"][i - 1]["T"] if i else None)
         out.append({"id": s["id"], "semana": etq(s["id"], True), "unidades": T["unidades"], "litros": T["litros"], "horas": T["horas"],
-                    "pct": T["pct"], "lh": T["lh"], "var_pp": (T["pct"] - P["pct"]) if P else None,
+                    "pct": T["pct"], "pct_t": T["pct_t"], "ideal_pct_t": C.RALENTI_IDEAL_PCT_TIEMPO, "lh": T["lh"], "var_pp": (T["pct"] - P["pct"]) if P else None,
                     "top": [{"unidad": r.unidad, "pct": r.pct, "litros": r.ral_l, "lh": r.lh} for _, r in s["W"][s["W"].rankea].head(5).iterrows()],
                     "sin_rankear": int((~s["W"].rankea).sum())})
     seg = [{"unidad": u, "desde": x["desde"], "hasta": x.get("hasta"), "base": x["base_pct"], "ultima": x["act_pct"], "semanas": x["semanas"]}

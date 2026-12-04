@@ -112,7 +112,8 @@ pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pa
   consumo = litros de ralentí × 100 / litros del motor; L/h = litros / horas de ralentí; excluidas de la Regla 5 fuera;
   AE162MR / AE162MN sin puesto, con fila del par. En la semana no hay Filarus para detectar telemetría parcial: con menos
   de `RALENTI_MIN_MOTOR_L_SEMANA` (120 L) de motor la unidad queda fuera del ranking. La toma de fuerza no se muestra.
-- **Pantalla**: «Semana del …» (indicadores contra la semana anterior y ranking por % del consumo), «Seguimiento por unidad»,
+- **Pantalla**: «Semana del …» (indicadores contra la semana anterior, % del tiempo de motor contra el ideal, y ranking por
+  **litros de ralentí, de mayor a menor** — pedido de Ivo 04/12/2026), «Ralentí del año vs ideal» (ver abajo), «Seguimiento por unidad»,
   «Evolución de la flota» (semana a semana + el dato de cada mes ya publicado), «Por unidad» (tabla de las últimas 12
   semanas, borde naranja = por encima de la flota esa semana, «Última vs 4 anteriores», y un desplegable por unidad con su
   gráfico contra la flota, sus semanas y sus meses) y «Semanas anteriores». Tocar una patente en la pestaña lleva a su
@@ -121,6 +122,14 @@ pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pa
   promedio ponderado (litros / motor) de hasta 4 semanas antes de `desde`; si no hay, su primera semana. Se compara con la
   última semana cargada; que baje es mejora. Terminar un seguimiento no lo borra: pasa a «Seguimientos terminados».
 - `info.ralenti = {semanas, ultima, generado}` alimenta la fila «Ralentí de la flota» del tablero del inicio.
+- **Ralentí del año vs ideal** (pedido de Ivo 04/12/2026): barras Ene–Dic con el **% del tiempo de motor** de toda la flota
+  (horas de ralentí × 100 / horas de motor, el mismo indicador que My Scania llama «Ralentí, % del tiempo de funcionamiento del
+  motor») contra el ideal `RALENTI_IDEAL_PCT_TIEMPO` = 20 % (`config.py`). Cada mes sale del informe mensual; un mes sin publicar
+  se arma con las semanas cargadas (barra rayada). `RA.anual_html()`: va en la pestaña Ralentí semanal y también en
+  «Evaluación AAAA», sección «Ralentí vs ideal» (`armado.html_combustible` lo pasa a `render.anual_html`). Los meses importados
+  (enero a julio 2026) no tienen Resumen de My Scania: no tienen barra.
+- **Consumo real del motor** (cada mes): columnas Ralentí L y Ralentí % del motor por unidad, solo para observar (no cambian
+  ningún cálculo; salen de `R["ralenti_u"]`).
 
 ### Carga semanal (lunes, la hace el chat de combustible)
 

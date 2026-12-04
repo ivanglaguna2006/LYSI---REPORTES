@@ -306,17 +306,39 @@ Tolerancia ±{C.TOLERANCIA_LITROS:g} L. Ese corte está por debajo de la resoluc
     # 6 ── Consumo real del motor
     CR = R["consumo_real"]
     if len(CR):
+        # Ralentí de cada unidad (mismo Resumen, mismo mes calendario): dato para observar, no entra en ningún cálculo
+        RU = R.get("ralenti_u")
+        RU = RU.set_index("unidad") if RU is not None and len(RU) and "unidad" in RU.columns else None
+        def ral(u):
+            if RU is None or u not in RU.index or nulo(RU.loc[u].ralenti_l):
+                return None
+            return RU.loc[u]
+        def c_ral(r):
+            x = ral(r.unidad) if RU is not None else None
+            if RU is None:
+                return []
+            if x is None:
+                return ["—", "—"]
+            return [n(x.ralenti_l), (n(x.ralenti_pct_consumo, 1) + NB + "%") if not nulo(x.ralenti_pct_consumo) else "—"]
         filas = [[f"<b>{e(r.unidad)}</b>", e(r.modelo), n(r.km), n(r.tarjeta, 2), n(r.motor), n(r.dif_l, 2, True), n(r.compra, 2), n(r["real"], 2),
-                  n(r.compra_menos_real, 2, True), n(r.ideal, 1), n(r.real_vs_ideal, 2, True), f'<span class="obs">{e(r.nota)}</span>'] for _, r in CR.iterrows()]
+                  n(r.compra_menos_real, 2, True), n(r.ideal, 1), n(r.real_vs_ideal, 2, True)] + c_ral(r) + [f'<span class="obs">{e(r.nota)}</span>'] for _, r in CR.iterrows()]
         ok = CR[~CR.fuera]
+        t_ral = []
+        if RU is not None:
+            xs = [ral(u) for u in ok.unidad]
+            rl = sum(float(x.ralenti_l) for x in xs if x is not None)
+            mo = sum(float(x.motor) for x in xs if x is not None and not nulo(x.motor))
+            t_ral = [n(rl), (n(rl * 100 / mo, 1) + NB + "%") if mo else "—"]
         filas.append({"cls": "tot", "c": [f"{len(ok)} comparables", "", n(ok.km.sum()), n(ok.tarjeta.sum(), 2), n(ok.motor.sum()), n(ok.tarjeta.sum() - ok.motor.sum(), 2, True),
                                           n(ok.tarjeta.sum() * 100 / ok.km.sum(), 2), n(ok.motor.sum() * 100 / ok.km.sum(), 2),
-                                          n((ok.tarjeta.sum() - ok.motor.sum()) * 100 / ok.km.sum(), 2, True), "", "", ""]})
+                                          n((ok.tarjeta.sum() - ok.motor.sum()) * 100 / ok.km.sum(), 2, True), "", ""] + t_ral + [""]})
+        cols_ral = [("Ralentí L", "r"), ("Ralentí % del motor", "r")] if RU is not None else []
         S.append(("motor", "Consumo real del motor", f"""
 <p class="nota"><b>Esta sección va sobre el mes calendario, no sobre la ventana</b> (Regla 20): el Resumen de My Scania informa km y litros inyectados del 1 al último día del mes.
-Por eso el consumo por compra de acá difiere del coeficiente de la tabla principal. Diferencia positiva: se compró más de lo que quemó el motor. Negativa: el motor quemó más de lo comprado. Tres datos crudos, sin umbral.</p>
+Por eso el consumo por compra de acá difiere del coeficiente de la tabla principal. Diferencia positiva: se compró más de lo que quemó el motor. Negativa: el motor quemó más de lo comprado. Tres datos crudos, sin umbral.""" + (
+""" Ralentí L y Ralentí % del motor van como dato para observar: son los litros que el motor quemó parado, que ya están dentro de Motor L y del Real (no se suman ni se restan).""" if cols_ral else "") + """</p>
 """ + tabla([("Unidad", "l"), ("Modelo", "l"), ("km calendario", "r"), ("Tarjeta L", "r"), ("Motor L", "r"), ("Dif. L", "r"), ("Por compra", "r"), ("Real", "r"),
-             ("Compra − real", "r"), ("Ideal", "r"), ("Real vs ideal", "r"), ("Nota", "l")], filas) + ralenti_html(R)))
+             ("Compra − real", "r"), ("Ideal", "r"), ("Real vs ideal", "r")] + cols_ral + [("Nota", "l")], filas) + ralenti_html(R)))
 
     # 7 ── Choferes
     CH, MC = R["choferes"], R["multichofer"]
@@ -579,7 +601,7 @@ def celda_estado(r):
     return f'<td class="r mz" style="box-shadow:inset 4px 0 0 {col}" title="{ETIQ[r["estado"]]}">{txt}</td>'
 
 
-def anual_html(meses, anio, faltantes, hist=None):
+def anual_html(meses, anio, faltantes, hist=None, ralenti=""):
     """meses: resultados medidos por ventana (comparables), ordenados por mes. hist: meses del método anterior."""
     hist = hist or []
     todos = sorted(meses + hist, key=lambda m: m["mes"])
@@ -743,6 +765,8 @@ de las ventanas medibles de los meses cargados, contra el mismo ideal y con los 
 Vale la advertencia de la Regla 13: con la capacidad nominal las P420 dan negativo por el divisor, no por la unidad.</p>
 """ + tabla([("Unidad", "l"), ("Modelo", "l")] + [(t, "r") for t in etq] + [("Tarjeta acum. L", "r"), ("Malla acum. L", "r"), ("Diferencia L", "r"), ("Desvío acum.", "r"), ("Subas sin carga", "r")], [x[1] for x in fm])))
 
+    if ralenti:
+        S.append(("ralenti", "Ralentí vs ideal", ralenti))
     if hist:
         S.append(("historico", "Histórico, método anterior", historico_html(hist)))
     S.insert(0, ("resumen", "Resumen del año", resumen_anual(meses, filas_u, fcd, regu, urea / gas_op * 100)))

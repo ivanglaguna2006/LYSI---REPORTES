@@ -222,6 +222,8 @@ CSS_HOJAS = r"""
 
 CSS_ACN = r"""
 #ral .chart{max-width:780px}
+.ral-anual .chart{max-width:780px}
+#ral .kpi .kd{white-space:normal}
 .ral-seg{border:1px solid var(--ln);border-radius:6px;padding:4px 16px 10px;margin:14px 0}
 .ral-seg h3{margin:12px 0 4px}
 .ral-seg h3 .kd{font-size:14px;margin-left:8px;display:inline}
