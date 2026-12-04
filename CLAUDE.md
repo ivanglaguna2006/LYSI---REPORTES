@@ -121,6 +121,19 @@ pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pa
 - **Seguimiento** (lo decide Ivo): `adm["ralenti"]["seguimiento"][patente] = {desde: <lunes>, motivo, alta, hasta?}`. Base =
   promedio ponderado (litros / motor) de hasta 4 semanas antes de `desde`; si no hay, su primera semana. Se compara con la
   última semana cargada; que baje es mejora. Terminar un seguimiento no lo borra: pasa a «Seguimientos terminados».
+- **Para revisar en taller** (pedido de Ivo 04/12/2026; primera sección de la pestaña): unidades por encima del % del consumo
+  de la flota (litros de ralentí × 100 / litros del motor, total de la flota esa semana) en `ALERTA_SEMANAS` = 2 semanas seguidas
+  o más, contando hacia atrás desde la última cargada. Cortan la racha: una semana que falta en la carga, la unidad sin datos,
+  menos de 120 L de motor, o quedar igual o por debajo. El par AE162MR / AE162MN se evalúa junto. `ALERTA_MARGEN_PP` (hoy 0)
+  permite exigir un margen sobre la flota. Etiqueta «⚠ taller» en el ranking de la última semana, en la tabla «Por unidad» y en
+  el desplegable (con un recuadro). Con noviembre 2026 dan 13 (12 unidades + el par).
+- **Intervenciones** (pedido de Ivo 04/12/2026; sección después de «Semana del…»): `adm["ralenti"]["intervenciones"] = [{unidad,
+  fecha, motivo, alta}]` -> `<base>/ralenti/intervenciones.json`. Varias por unidad; misma unidad y fecha reemplaza. Compara el
+  **L/h** (litros / horas de ralentí, ponderado) de hasta `SEMANAS_INTERV` = 4 semanas antes contra hasta 4 después; la semana de
+  la intervención no cuenta. Muestra la flota en las mismas semanas y el % del consumo. Estados: sin semanas antes, esperando,
+  parcial (n de 4), completa. Par gemelo: se calcula junto. Tabla + un bloque por intervención (gráfico de L/h con la marca y sus
+  semanas); en el desplegable de la unidad, la lista y el gráfico de L/h. La app (`app.py`, procesar en el navegador) también
+  escribe `intervenciones.json`.
 - `info.ralenti = {semanas, ultima, generado}` alimenta la fila «Ralentí de la flota» del tablero del inicio.
 - **Ralentí del año vs ideal** (pedido de Ivo 04/12/2026): barras Ene–Dic con el **% del tiempo de motor** de toda la flota
   (horas de ralentí × 100 / horas de motor, el mismo indicador que My Scania llama «Ralentí, % del tiempo de funcionamiento del
@@ -138,11 +151,13 @@ pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pa
    Guardar una copia en `Escritorio\LYSI\COMBUSTIBLE\RALENTI\Semana AAAA-MM-DD.xlsx` (lunes de la semana).
 3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_ralenti.py <archivo.xlsx> --semana AAAA-MM-DD`.
 4. Mostrarle a Ivo el control tal como sale (litros, % del consumo, horas, L/h, variación contra la semana anterior, las 5
-   de más ralentí y cómo van las unidades en seguimiento) y **esperar su OK**.
+   de más ralentí, cómo van las unidades en seguimiento, las unidades **para revisar en taller** y cómo van las
+   **intervenciones**) y **esperar su OK**.
 5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`.
 6. Seguimiento, cuando Ivo lo pida: `--seguir PATENTE --desde AAAA-MM-DD --motivo "…"`, `--terminar PATENTE [--hasta …]`;
-   `--ver` lista semanas y seguimientos; `--quitar-semana AAAA-MM-DD` saca una semana mal cargada. Siempre control primero
-   y `--publicar` con el OK.
+   `--ver` lista semanas, seguimientos e intervenciones; `--quitar-semana AAAA-MM-DD` saca una semana mal cargada.
+   Intervención, cuando Ivo la pase: `--intervencion PATENTE --fecha AAAA-MM-DD --motivo "qué se hizo"` (fecha = el día en que
+   se hizo); `--quitar-intervencion PATENTE --fecha AAAA-MM-DD`. Siempre control primero y `--publicar` con el OK.
 7. Si My Scania pide iniciar sesión, no responde o el archivo es de otro período, no se publica: se le avisa a Ivo.
 8. Primera vez después de este cambio de software: `LYSI_ADMIN=… python3 regenerar.py` (control) y `--publicar`, para
    que la pestaña aparezca con los datos de cada mes aunque todavía no haya semanas.

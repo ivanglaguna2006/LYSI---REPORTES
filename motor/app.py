@@ -1135,9 +1135,10 @@ function procesar(){var el=$("proc-estado");$("procesar").disabled=true;$("proc-
     Object.keys(ADM.fuentes).forEach(function(id){p.FS.mkdirTree("/datos/"+id);var f=ADM.fuentes[id];Object.keys(f).forEach(function(k){p.FS.writeFile("/datos/"+id+"/"+k+".xlsx",b64(f[k].b));});
      if(ADM.ajustes[id])p.FS.writeFile("/datos/"+id+"/ajustes.json",JSON.stringify(ADM.ajustes[id]));});
     Object.keys(ADM.importados).forEach(function(id){p.FS.mkdirTree("/datos/"+id);p.FS.writeFile("/datos/"+id+"/importado.json",JSON.stringify(ADM.importados[id]));});
-    var RAL=ADM.ralenti||{};if(RAL.semanas&&Object.keys(RAL.semanas).length||RAL.seguimiento&&Object.keys(RAL.seguimiento).length){p.FS.mkdirTree("/datos/ralenti");
+    var RAL=ADM.ralenti||{};if(RAL.semanas&&Object.keys(RAL.semanas).length||RAL.seguimiento&&Object.keys(RAL.seguimiento).length||RAL.intervenciones&&RAL.intervenciones.length){p.FS.mkdirTree("/datos/ralenti");
      Object.keys(RAL.semanas||{}).forEach(function(id){p.FS.writeFile("/datos/ralenti/"+id+".xlsx",b64(RAL.semanas[id].b));});
-     if(RAL.seguimiento&&Object.keys(RAL.seguimiento).length)p.FS.writeFile("/datos/ralenti/seguimiento.json",JSON.stringify(RAL.seguimiento));}
+     if(RAL.seguimiento&&Object.keys(RAL.seguimiento).length)p.FS.writeFile("/datos/ralenti/seguimiento.json",JSON.stringify(RAL.seguimiento));
+     if(RAL.intervenciones&&RAL.intervenciones.length)p.FS.writeFile("/datos/ralenti/intervenciones.json",JSON.stringify(RAL.intervenciones));}
     if(GAS.length){p.FS.mkdirTree("/datos/gastos");GAS.forEach(function(x,i){p.FS.writeFile("/datos/gastos/"+i+"_"+x.n.replace(/[^\w.\- ]/g,"_"),b64(x.b));});}
     return JSON.parse(p.runPython("from motor import armado\narmado.procesar('/datos')"));});})
   .then(function(r){RES=r;$("procesar").disabled=false;pintarRes();})

@@ -6,10 +6,14 @@
   python3 cargar_ralenti.py <resumen.xlsx> [--semana AAAA-MM-DD] --publicar
   python3 cargar_ralenti.py --seguir AF123AB --desde AAAA-MM-DD --motivo "texto" [--publicar]
   python3 cargar_ralenti.py --terminar AF123AB [--hasta AAAA-MM-DD] [--publicar]
+  python3 cargar_ralenti.py --intervencion AF123AB --fecha AAAA-MM-DD --motivo "qué se hizo" [--publicar]
+  python3 cargar_ralenti.py --quitar-intervencion AF123AB --fecha AAAA-MM-DD [--publicar]
   python3 cargar_ralenti.py --quitar-semana AAAA-MM-DD [--publicar]
   python3 cargar_ralenti.py --ver                                       -> semanas cargadas y seguimiento
 
 --semana es el lunes de la semana. Si no se da, se toma del encabezado del archivo.
+Intervención: --fecha es el día en que se hizo (cualquier día). Una unidad puede tener varias; misma unidad y misma
+fecha reemplaza la anterior. Se compara el L/h de hasta 4 semanas antes contra hasta 4 semanas después.
 La contraseña de administración se lee de LYSI_ADMIN (nunca se escribe en el repositorio).
 Se vuelve a armar todo Combustible con los archivos guardados (los meses no cambian) y, con --publicar, se
 reescribe datos.json. Después hay que hacer commit y push de datos.json."""
@@ -43,7 +47,8 @@ def pct(v):
 
 
 def main():
-    con_valor = {"--semana", "--seguir", "--desde", "--motivo", "--terminar", "--hasta", "--quitar-semana"}
+    con_valor = {"--semana", "--seguir", "--desde", "--motivo", "--terminar", "--hasta", "--quitar-semana", "--intervencion", "--fecha",
+                 "--quitar-intervencion"}
     libres, salto = [], False
     for a in sys.argv[1:]:
         if salto:
@@ -56,7 +61,8 @@ def main():
     publicar, ver = "--publicar" in sys.argv, "--ver" in sys.argv
     archivo = libres[0] if libres else None
     seguir, terminar, quitar = opcion("--seguir"), opcion("--terminar"), opcion("--quitar-semana")
-    if not (archivo or seguir or terminar or quitar or ver):
+    interv, quitar_iv = opcion("--intervencion"), opcion("--quitar-intervencion")
+    if not (archivo or seguir or terminar or quitar or ver or interv or quitar_iv):
         sys.exit(__doc__)
 
     clave = os.environ.get("LYSI_ADMIN")
@@ -72,6 +78,7 @@ def main():
     ra = adm.setdefault("ralenti", {})
     ra.setdefault("semanas", {})
     ra.setdefault("seguimiento", {})
+    ra.setdefault("intervenciones", [])
     hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y")
     cambios = []
 
@@ -136,12 +143,41 @@ def main():
         x["hasta"], x["baja"] = hasta, hoy
         cambios.append(f"Termina el seguimiento de {u} (última semana: {RA.etq(hasta, True)}).")
 
-    if not ra["semanas"] and not ra["seguimiento"]:
+    if interv or quitar_iv:
+        u = F.patente(interv or quitar_iv)
+        fecha = opcion("--fecha")
+        if not fecha:
+            sys.exit("Para una intervención hace falta --fecha AAAA-MM-DD (el día en que se hizo).")
+        try:
+            fd = datetime.date.fromisoformat(fecha)
+        except ValueError:
+            sys.exit(f"--fecha: {fecha} no es una fecha AAAA-MM-DD.")
+        prev = [x for x in ra["intervenciones"] if x["unidad"] == u and x["fecha"] == fecha]
+        if quitar_iv:
+            if not prev:
+                sys.exit(f"No hay ninguna intervención de {u} del {fd:%d/%m/%Y}.")
+            ra["intervenciones"] = [x for x in ra["intervenciones"] if not (x["unidad"] == u and x["fecha"] == fecha)]
+            cambios.append(f"Quita la intervención de {u} del {fd:%d/%m/%Y}.")
+        else:
+            if fd > datetime.date.today():
+                sys.exit(f"--fecha: el {fd:%d/%m/%Y} todavía no llegó.")
+            motivo = (opcion("--motivo") or "").strip()
+            if not motivo:
+                sys.exit("Falta --motivo \"qué se hizo\" (por ejemplo: \"ajuste de corte de ralentí\").")
+            ra["intervenciones"] = [x for x in ra["intervenciones"] if not (x["unidad"] == u and x["fecha"] == fecha)]
+            ra["intervenciones"].append({"unidad": u, "fecha": fecha, "motivo": motivo, "alta": hoy})
+            cambios.append(f"Intervención de {u} del {fd:%d/%m/%Y}: {motivo}" + (" (reemplaza la anterior de esa fecha)" if prev else "") + ".")
+
+    if not ra["intervenciones"]:
+        ra.pop("intervenciones", None)
+    if not ra["semanas"] and not ra["seguimiento"] and not ra.get("intervenciones"):
         adm.pop("ralenti", None)
 
     print("Semanas cargadas:", ", ".join(RA.etq(s, True) for s in sorted(ra["semanas"])) or "ninguna")
     activos = {u: x for u, x in ra["seguimiento"].items() if not x.get("hasta")}
     print("En seguimiento:", ", ".join(f"{u} (desde {RA.etq(x['desde'])})" for u, x in activos.items()) or "ninguna")
+    print("Intervenciones:", "; ".join(f"{x['unidad']} {datetime.date.fromisoformat(x['fecha']):%d/%m/%Y} ({x['motivo']})"
+                                       for x in sorted(ra.get("intervenciones") or [], key=lambda t: t["fecha"])) or "ninguna")
     if ver and not cambios:
         return
     for c in cambios:
@@ -169,6 +205,19 @@ def main():
         if x["hasta"]:
             continue
         print(f"  Seguimiento {x['unidad']}: base {pct(x['base'])} → última {pct(x['ultima'])} ({x['semanas']} semanas desde el alta)")
+    al = c.get("alertas") or []
+    print(f"  Para revisar en taller (por encima de la flota {RA.ALERTA_SEMANAS} semanas seguidas o más): {len(al)}")
+    for a in al:
+        print(f"    {a['unidad']:19s} {a['racha']} semanas · última {pct(a['pct'])} vs flota {pct(a['flota'])} · {num(a['lh'], 2)} L/h vs {num(a['flota_lh'], 2)}")
+    for y in c.get("intervenciones") or []:
+        fd = datetime.date.fromisoformat(y["fecha"]).strftime("%d/%m/%Y")
+        if y["d_lh"] is None:
+            txt = "sin semanas antes para comparar" if y["estado"] == "sin_antes" else "todavía sin semanas después"
+        else:
+            txt = (f"L/h {num(y['lh_a'], 2)} → {num(y['lh_d'], 2)} ({'+' if y['d_lh'] >= 0 else '−'}{num(abs(y['d_lh']), 2)} L/h, "
+                   f"{'+' if y['d_rel'] >= 0 else '−'}{num(abs(y['d_rel']), 1)} %) · {y['antes']} semanas antes, {y['despues']} de {RA.SEMANAS_INTERV} después"
+                   f" · flota {num(y['flota_a'], 2)} → {num(y['flota_d'], 2)}")
+        print(f"  Intervención {y['unidad']} {fd} ({y['motivo']}): {txt}")
     if r["errores"] or not r["html"]:
         sys.exit("\nNo se publica: hay errores o no hay ningún mes calculable.")
     antes = datos.get("info") or {}

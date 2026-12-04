@@ -22,6 +22,9 @@ from .render import n, e, NB, tabla, kpi, nulo
 CARPETA = "ralenti"
 SEMANAS_MATRIZ = 12  # columnas de la tabla «Por unidad»
 SEMANAS_BASE = 4     # semanas antes del alta que forman la línea de base de una unidad en seguimiento
+SEMANAS_INTERV = 4   # semanas antes y después de una intervención que se comparan (L/h)
+ALERTA_SEMANAS = 2   # semanas seguidas por encima de la flota para la alerta de taller
+ALERTA_MARGEN_PP = 0.0  # cuánto por encima del % del consumo de la flota tiene que estar (0 = cualquier valor por encima)
 
 
 # ───────────────────────── lectura ─────────────────────────
@@ -115,13 +118,16 @@ def cargar(base):
     sg = os.path.join(d, "seguimiento.json")
     if os.path.exists(sg):
         out["seguimiento"] = json.load(open(sg, encoding="utf-8"))
+    iv = os.path.join(d, "intervenciones.json")
+    if os.path.exists(iv):
+        out["intervenciones"] = json.load(open(iv, encoding="utf-8"))
     return out
 
 
 def volcar(adm, base):
     """Escribe las semanas y el seguimiento guardados en administración, para que armado.procesar los lea."""
     ra = adm.get("ralenti") or {}
-    if not ra.get("semanas") and not ra.get("seguimiento"):
+    if not ra.get("semanas") and not ra.get("seguimiento") and not ra.get("intervenciones"):
         return
     d = os.path.join(base, CARPETA)
     os.makedirs(d, exist_ok=True)
@@ -129,6 +135,8 @@ def volcar(adm, base):
         open(os.path.join(d, lunes + ".xlsx"), "wb").write(base64.b64decode(x["b"]))
     if ra.get("seguimiento"):
         json.dump(ra["seguimiento"], open(os.path.join(d, "seguimiento.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    if ra.get("intervenciones"):
+        json.dump(ra["intervenciones"], open(os.path.join(d, "intervenciones.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
 
 # ───────────────────────── cálculo ─────────────────────────
@@ -174,7 +182,109 @@ def armar(datos, res=None):
     for u, x in (datos.get("seguimiento") or {}).items():
         seg[u] = dict(x)
         seg[u].update(progreso(u, x, S, serie))
-    return {"S": S, "serie": serie, "meses": meses, "seg": seg}
+    iv = []
+    for x in sorted(datos.get("intervenciones") or [], key=lambda t: (t["fecha"], t["unidad"])):
+        y = dict(x)
+        y.update(intervencion(x, S, serie))
+        iv.append(y)
+    return {"S": S, "serie": serie, "meses": meses, "seg": seg, "iv": iv, "alertas": alertas(S, serie)}
+
+
+def _h(v):
+    return 0.0 if nulo(v) else float(v)
+
+
+def _grupo(u):
+    """Unidades que se leen juntas: la unidad sola o el par gemelo completo (telemetría cruzada)."""
+    for a, b in C.PARES_GEMELOS:
+        if u in (a, b):
+            return [a, b], f"{a} / {b}"
+    return [u], u
+
+
+def _agg(serie, us, sid):
+    """Totales de una semana para una unidad o un par: (litros ralentí, horas ralentí, litros motor) o None si no está."""
+    rows = [serie[v][sid] for v in us if sid in serie.get(v, {})]
+    if not rows:
+        return None
+    return sum(r.ral_l for r in rows), sum(_h(r.ral_h) for r in rows), sum(r.motor for r in rows)
+
+
+def lunes_iso(fecha):
+    d = datetime.date.fromisoformat(fecha)
+    return (d - datetime.timedelta(days=d.weekday())).isoformat()
+
+
+def intervencion(x, S, serie):
+    """L/h en ralentí de hasta SEMANAS_INTERV semanas antes de la intervención contra hasta SEMANAS_INTERV semanas después.
+    La semana en que se hizo no cuenta para ninguno de los dos lados (mezcla el antes y el después). Promedios ponderados:
+    litros de ralentí / horas de ralentí de esas semanas juntas. Se informa también la flota en las mismas semanas."""
+    us, nombre = _grupo(x["unidad"])
+    sem = lunes_iso(x["fecha"])
+    con = [s["id"] for s in S if _agg(serie, us, s["id"]) and _agg(serie, us, s["id"])[1] > 0]
+    antes = [i for i in con if i < sem][-SEMANAS_INTERV:]
+    despues = [i for i in con if i > sem][:SEMANAS_INTERV]
+    TS = {s["id"]: s["T"] for s in S}
+    def pond(ids):
+        if not ids:
+            return None, None, 0.0
+        a = [_agg(serie, us, i) for i in ids]
+        rl, rh, mo = sum(t[0] for t in a), sum(t[1] for t in a), sum(t[2] for t in a)
+        return (rl / rh if rh else None), (rl * 100 / mo if mo else None), rh
+    def flota(ids):
+        rl, rh = sum(TS[i]["litros"] for i in ids), sum(TS[i]["horas"] for i in ids)
+        return rl / rh if (ids and rh) else None
+    lh_a, pct_a, h_a = pond(antes)
+    lh_d, pct_d, h_d = pond(despues)
+    if not antes:
+        estado = "sin_antes"
+    elif not despues:
+        estado = "esperando"
+    elif len(despues) < SEMANAS_INTERV:
+        estado = "parcial"
+    else:
+        estado = "completa"
+    d = (lh_d - lh_a) if (lh_a is not None and lh_d is not None) else None
+    return {"nombre": nombre, "par": len(us) > 1, "semana": sem, "antes": antes, "despues": despues,
+            "lh_a": lh_a, "lh_d": lh_d, "d_lh": d, "d_rel": (d * 100 / lh_a) if (d is not None and lh_a) else None,
+            "pct_a": pct_a, "pct_d": pct_d, "h_a": h_a, "h_d": h_d,
+            "flota_a": flota(antes), "flota_d": flota(despues), "estado": estado}
+
+
+def alertas(S, serie):
+    """Unidades (o el par gemelo, leído junto) por encima del % del consumo de la flota en las últimas semanas,
+    seguidas, contando hacia atrás desde la última cargada. Corta la racha: una semana que falta en la carga, una
+    semana sin datos de la unidad, menos de RALENTI_MIN_MOTOR_L_SEMANA de motor, o quedar igual o por debajo."""
+    if not S:
+        return []
+    pr = pares()
+    grupos = {u: [u] for u in serie if u not in pr}
+    for a, b in C.PARES_GEMELOS:
+        if a in serie or b in serie:
+            grupos[f"{a} / {b}"] = [a, b]
+    out = []
+    for nombre, us in grupos.items():
+        semanas = []
+        for i in range(len(S) - 1, -1, -1):
+            s = S[i]
+            if i < len(S) - 1 and (lunes_de(S[i + 1]["id"]) - lunes_de(s["id"])).days != 7:
+                break
+            a = _agg(serie, us, s["id"])
+            if not a or a[2] < C.RALENTI_MIN_MOTOR_L_SEMANA:
+                break
+            p = a[0] * 100 / a[2]
+            if p <= s["T"]["pct"] + ALERTA_MARGEN_PP:
+                break
+            semanas.append({"id": s["id"], "pct": p, "flota": s["T"]["pct"], "lh": (a[0] / a[1]) if a[1] else None,
+                            "flota_lh": s["T"]["lh"], "litros": a[0]})
+        if len(semanas) >= ALERTA_SEMANAS:
+            ult = semanas[0]
+            mod = next((r.modelo for v in us for r in serie.get(v, {}).values() if r.modelo), "")
+            out.append({"unidad": nombre, "unidades": us, "modelo": mod, "racha": len(semanas), "semanas": list(reversed(semanas)),
+                        "pct": ult["pct"], "flota": ult["flota"], "dif": ult["pct"] - ult["flota"], "lh": ult["lh"],
+                        "flota_lh": ult["flota_lh"], "litros": ult["litros"]})
+    out.sort(key=lambda x: (-x["racha"], -x["dif"]))
+    return out
 
 
 def progreso(u, x, S, serie):
@@ -219,7 +329,8 @@ def flecha(d, umbral=0.05):
     return f'<span class="kd {cls}">{"▲" if d > 0 else "▼"} {pp(d)}</span>'
 
 
-def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None):
+def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None, marcas=None, dec=1, sufijo="%",
+              aria="% del consumo del motor en ralentí, semana a semana"):
     """Línea de la unidad (o de la flota) con su valor en cada punto y, si hay, la flota punteada como referencia."""
     W, Hh, ml, mr, mt, mb = 640, alto, 46, 20, 24, 30
     todos = [v for v in vals + (ref or []) if v is not None]
@@ -235,7 +346,7 @@ def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None):
     for j in range(4):
         v = lo + (hi - lo) * j / 3
         g.append(f'<line x1="{ml}" x2="{W - mr}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#e3e6e3"/>'
-                 f'<text x="{ml - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" class="ax">{n(v, 1)}</text>')
+                 f'<text x="{ml - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" class="ax">{n(v, dec)}</text>')
     def linea(vs, col, punteada):
         pts = [(X(i), Y(v), v) for i, v in enumerate(vs) if v is not None]
         segs = "".join(f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="{col}" stroke-width="2"'
@@ -246,6 +357,11 @@ def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None):
         xm = X(marca) - (0 if marca == 0 else (X(marca) - X(marca - 1)) / 2)
         out.append(f'<line x1="{xm:.1f}" x2="{xm:.1f}" y1="{mt - 6}" y2="{Hh - mb}" stroke="#94C337" stroke-width="2"/>'
                    f'<text x="{xm + 5:.1f}" y="{mt + 4}" class="ax">alta</text>')
+    for k, txt in (marcas or []):
+        if 0 <= k < len(vals):
+            out.append(f'<line x1="{X(k):.1f}" x2="{X(k):.1f}" y1="{mt - 6}" y2="{Hh - mb}" stroke="#E65100" stroke-width="2" stroke-dasharray="3 3"/>'
+                       + (f'<text x="{X(k) - 5:.1f}" y="{mt + 4}" text-anchor="end" class="ax">{e(txt)}</text>' if X(k) > W - mr - 90
+                        else f'<text x="{X(k) + 5:.1f}" y="{mt + 4}" class="ax">{e(txt)}</text>'))
     if ref:
         _, s = linea(ref, "#8a9590", True)
         out.append(s)
@@ -253,16 +369,16 @@ def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None):
     out.append(s)
     paso = max(1, len(vals) // 10)
     for i, (x, y, v) in enumerate(pts):
-        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="#1B5E20" stroke="#fff" stroke-width="2"><title>{n(v, 1)} %</title></circle>')
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="#1B5E20" stroke="#fff" stroke-width="2"><title>{n(v, dec)} {sufijo}</title></circle>')
         if len(pts) <= 14 or i % paso == 0 or i == len(pts) - 1:
-            out.append(f'<text x="{x:.1f}" y="{y - 10:.1f}" text-anchor="middle" class="dl">{n(v, 1)}</text>')
+            out.append(f'<text x="{x:.1f}" y="{y - 10:.1f}" text-anchor="middle" class="dl">{n(v, dec)}</text>')
     xl = "".join(f'<text x="{X(i):.1f}" y="{Hh - 8}" text-anchor="middle" class="ax">{e(t)}</text>'
                  for i, t in enumerate(etqs) if len(etqs) <= 14 or i % paso == 0 or i == len(etqs) - 1)
     ley = ""
     if ref:
         ley = ('<div class="ley"><div class="le"><i style="background:#1B5E20"></i>Esta unidad</div>'
                f'<div class="le"><i style="width:22px;height:3px;border-radius:0;background:repeating-linear-gradient(90deg,#8a9590 0 6px,transparent 6px 10px)"></i>{e(ref_nombre)}</div></div>')
-    return f'<svg class="chart" viewBox="0 0 {W} {Hh}" role="img" aria-label="% del consumo del motor en ralentí, semana a semana">{"".join(g)}{"".join(out)}{xl}</svg>{ley}'
+    return f'<svg class="chart" viewBox="0 0 {W} {Hh}" role="img" aria-label="{e(aria)}">{"".join(g)}{"".join(out)}{xl}</svg>{ley}'
 
 
 def celdas(r):
@@ -273,7 +389,7 @@ def celdas(r):
 COLS_U = [("Motor L", "r"), ("Horas ralentí", "r"), ("% del tiempo de motor", "r"), ("Litros ralentí", "r"), ("% del consumo del motor", "r"), ("L/h", "r")]
 
 
-def ranking(s, prev, seg):
+def ranking(s, prev, seg, al=None):
     """Tabla de una semana: ranking por litros de ralentí (de mayor a menor), después las que no rankean."""
     W = s["W"]
     Wp = prev["W"].set_index("unidad") if prev else None
@@ -283,7 +399,7 @@ def ranking(s, prev, seg):
         return flecha(r.pct - Wp.loc[r.unidad].pct)
     def tag(u):
         x = seg.get(u)
-        return ' <span class="tag">en seguimiento</span>' if x and not x.get("hasta") else ""
+        return ((" " + TAG_TALLER) if al and u in al else "") + (' <span class="tag">en seguimiento</span>' if x and not x.get("hasta") else "")
     filas = []
     rk = W[W.rankea]
     for i, (_, r) in enumerate(rk.iterrows()):
@@ -498,6 +614,130 @@ def seguimiento_html(A):
     return out
 
 
+TAG_TALLER = '<span class="tag" style="background:#E65100" title="Por encima de la flota en las últimas semanas seguidas">⚠ taller</span>'
+
+
+def fecha_txt(iso):
+    return datetime.date.fromisoformat(iso).strftime("%d/%m/%Y")
+
+
+def flecha_lh(d, rel=None):
+    """Variación de L/h: que suba es peor."""
+    if d is None or nulo(d):
+        return "—"
+    if abs(d) < 0.005:
+        return '<span class="kd">= igual</span>'
+    txt = n(d, 2, True) + NB + "L/h" + (f" ({n(rel, 1, True)}{NB}%)" if rel is not None else "")
+    return f'<span class="kd {"kd-p" if d > 0 else "kd-m"}">{"▲" if d > 0 else "▼"} {txt}</span>'
+
+
+def mapa_alertas(A):
+    return {v: a for a in A.get("alertas") or [] for v in a["unidades"]}
+
+
+def mapa_iv(A):
+    m = {}
+    for y in A.get("iv") or []:
+        for v in _grupo(y["unidad"])[0]:
+            m.setdefault(v, []).append(y)
+    return m
+
+
+def tags_u(A, u, seg=True):
+    t = ""
+    if u in mapa_alertas(A):
+        t += " " + TAG_TALLER
+    if seg and A["seg"].get(u) and not A["seg"][u].get("hasta"):
+        t += ' <span class="tag">en seguimiento</span>'
+    if u in mapa_iv(A):
+        t += ' <span class="tag" style="background:#1565C0">intervenida</span>'
+    return t
+
+
+def alertas_html(A):
+    S, al = A["S"], A["alertas"]
+    ult = S[-1]
+    crit = (f'Por encima del % del consumo del motor de la flota en {ALERTA_SEMANAS} semanas seguidas o más, contando hacia atrás desde la '
+            f'semana del {etq(ult["id"], True)}' + (f" (con un margen de {n(ALERTA_MARGEN_PP, 1)}{NB}pp)" if ALERTA_MARGEN_PP else "") + ". "
+            '«Flota» es el total de la flota esa semana: litros de ralentí × 100 / litros del motor. Cuenta solo con '
+            f'{n(C.RALENTI_MIN_MOTOR_L_SEMANA)} L de motor o más en la semana; el par AE162MR / AE162MN se lee junto. Una semana sin datos, '
+            'con poco motor o igual o por debajo de la flota corta la racha.')
+    if not al:
+        return f'<div class="aviso"><b>Ninguna unidad para revisar.</b> {e(crit)}</div>'
+    filas = []
+    for a in al:
+        cada = " · ".join(f"{etq(w['id'])}: {n(w['pct'], 1)} vs {n(w['flota'], 1)}" for w in a["semanas"])
+        tg = tags_u(A, a["unidades"][0]).replace(" " + TAG_TALLER, "")
+        filas.append([f"<b>{e(a['unidad'])}</b>{tg}", e(a["modelo"]), f"<b>{a['racha']}</b>", etq(a["semanas"][0]["id"], True),
+                      n(a["pct"], 1) + NB + "%", n(a["flota"], 1) + NB + "%", f'<span class="kd kd-p">+{n(a["dif"], 1)}{NB}pp</span>',
+                      n(a["lh"], 2), n(a["flota_lh"], 2), n(a["litros"]), f'<span class="obs">% de cada semana, unidad vs flota: {e(cada)}</span>'])
+    cab = (f'<div class="aviso"><b>{len(al)} unidad{"" if len(al) == 1 else "es"} para revisar en taller.</b> {e(crit)} '
+           'Para leer la tabla: el L/h dice cuánto gasta el motor por hora en ralentí. Con un L/h parecido al de la flota, la diferencia '
+           'viene de más horas en ralentí; con un L/h más alto, el motor gasta más por cada hora.</div>')
+    return cab + tabla([("Unidad", "l"), ("Modelo", "l"), ("Semanas seguidas arriba", "r"), ("Desde la semana del", "l"),
+                        ("Última semana", "r"), ("Flota", "r"), ("Diferencia", "r"), ("L/h", "r"), ("L/h flota", "r"),
+                        ("Litros ralentí", "r"), ("Detalle", "l")], filas)
+
+
+ESTADO_IV = {"sin_antes": "No hay semanas cargadas antes de la intervención: no se puede comparar.",
+             "esperando": "Todavía no hay semanas cargadas después de la intervención.",
+             "parcial": "Resultado parcial: {d} de " + str(SEMANAS_INTERV) + " semanas después.",
+             "completa": ""}
+
+
+def intervenciones_html(A):
+    iv = A["iv"]
+    nota = ('<p class="nota">Cada intervención compara el <b>L/h en ralentí</b> (litros de ralentí / horas de ralentí) de hasta '
+            f'{SEMANAS_INTERV} semanas antes contra hasta {SEMANAS_INTERV} semanas después. La semana en que se hizo no cuenta para ningún '
+            'lado, porque mezcla el antes y el después. Los promedios son ponderados por horas. Que baje es mejora. Al lado va la flota en las '
+            'mismas semanas: si la flota también se movió, una parte del cambio no es de la intervención. El par AE162MR / AE162MN se lee junto.</p>')
+    if not iv:
+        return nota + ('<p class="nota">Todavía no hay intervenciones cargadas. Se cargan con la unidad, la fecha y qué se hizo; desde ese '
+                       'momento esta sección muestra el antes y el después.</p>')
+    S = {s["id"]: s for s in A["S"]}
+    filas, bloques = [], []
+    for y in reversed(iv):
+        est = ESTADO_IV[y["estado"]].format(d=len(y["despues"]))
+        fl = (f'{n(y["flota_a"], 2)} → {n(y["flota_d"], 2)}' if y["flota_a"] is not None and y["flota_d"] is not None else "—")
+        pc = (f'{n(y["pct_a"], 1)} → {n(y["pct_d"], 1)}{NB}%' if y["pct_a"] is not None and y["pct_d"] is not None else "—")
+        filas.append([f"<b>{e(y['nombre'])}</b>", fecha_txt(y["fecha"]), e(y.get("motivo") or ""), str(len(y["antes"])), n(y["lh_a"], 2),
+                      f'{len(y["despues"])} de {SEMANAS_INTERV}', n(y["lh_d"], 2), f"<b>{flecha_lh(y['d_lh'], y['d_rel'])}</b>", fl, pc,
+                      f'<span class="obs">{e(est)}</span>' if est else ""])
+        col = "#8a9590" if (y["d_lh"] is None or abs(y["d_lh"]) < 0.005) else ("#B3261E" if y["d_lh"] > 0 else "#2E7D32")
+        if y["d_lh"] is None:
+            res = est
+        else:
+            res = (("Sin cambio" if abs(y["d_lh"]) < 0.005 else ("Bajó" if y["d_lh"] < 0 else "Subió") + f" {n(abs(y['d_lh']), 2)}{NB}L/h "
+                    f"({n(abs(y['d_rel']), 1)}{NB}%)") + f": de {n(y['lh_a'], 2)}{NB}L/h antes a {n(y['lh_d'], 2)}{NB}L/h después."
+                   + (f" {est}" if est else ""))
+        us = _grupo(y["unidad"])[0]
+        ids = y["antes"] + ([y["semana"]] if (_agg(A["serie"], us, y["semana"]) or (0, 0))[1] > 0 else []) + y["despues"]
+        vals = [(lambda t: t[0] / t[1])(_agg(A["serie"], us, i)) for i in ids]
+        ref = [S[i]["T"]["lh"] for i in ids]
+        k = next((j for j, i in enumerate(ids) if i >= y["semana"]), None)
+        tw = []
+        for i in ids:
+            t = _agg(A["serie"], us, i)
+            et = "antes" if i < y["semana"] else ("semana de la intervención (no cuenta)" if i == y["semana"] else "después")
+            tw.append([etq(i, True), et, n(t[1], 1), n(t[0], 1), f"<b>{n(t[0] / t[1], 2)}</b>", n(S[i]["T"]["lh"], 2),
+                       n(t[0] * 100 / t[2], 1) + NB + "%"])
+        bloques.append(
+            f'<div class="ral-seg" style="border-left:5px solid {col}"><h3><b>{e(y["nombre"])}</b> · intervención del {fecha_txt(y["fecha"])} '
+            f'{flecha_lh(y["d_lh"], y["d_rel"]) if y["d_lh"] is not None else ""}</h3>'
+            f'<p class="nota">Semana de la intervención: {etq(y["semana"], True)}.' + (f" Qué se hizo: {e(y['motivo'])}." if y.get("motivo") else "")
+            + (" Telemetría cruzada: el par se lee junto." if y["par"] else "") + "</p>"
+            f'<p><b>{res}</b>' + (f" Flota en las mismas semanas: {fl} L/h. % del consumo del motor de la unidad: {pc}." if y["d_lh"] is not None else "") + "</p>"
+            + (svg_serie([etq(i) for i in ids], vals, ref, marcas=[(k, "intervención")] if k is not None else None, dec=2, sufijo="L/h",
+                         aria="L/h en ralentí, semana a semana, antes y después de la intervención") if len(ids) > 1 else "")
+            + (tabla([("Semana", "l"), ("Etapa", "l"), ("Horas ralentí", "r"), ("Litros ralentí", "r"), ("L/h", "r"), ("L/h flota", "r"),
+                      ("% del consumo", "r")], tw) if tw else "")
+            + "</div>")
+    return (nota + tabla([("Unidad", "l"), ("Fecha", "l"), ("Qué se hizo", "l"), ("Semanas antes", "r"), ("L/h antes", "r"),
+                          ("Semanas después", "r"), ("L/h después", "r"), ("Cambio", "r"), ("L/h flota antes → después", "r"),
+                          ("% del consumo antes → después", "r"), ("Estado", "l")], filas)
+            + "".join(bloques))
+
+
 def flota_html(A):
     S, M = A["S"], A["meses"]
     out = ""
@@ -556,22 +796,23 @@ def unidades_html(A):
             m4 = sum(su[i].motor for i in prev4)
             if m4:
                 tend = su[last["id"]].pct - sum(su[i].ral_l for i in prev4) * 100 / m4
-        tag = ' <span class="tag">en seguimiento</span>' if seg.get(u) and not seg[u].get("hasta") else ""
+        tag = tags_u(A, u)
         trs.append(f'<tr><td class="l"><b>{e(u)}</b>{tag}</td><td class="l">{e(mod)}</td>{"".join(tds)}'
                    f'<td class="r">{(n(prom, 1) + NB + "%") if prom is not None else "—"}</td><td class="r">{flecha(tend)}</td></tr>')
-        bloques.append(bloque_unidad(u, mod, su, S, flota, A["meses"], tag))
+        bloques.append(bloque_unidad(u, mod, su, S, flota, A["meses"], tag, mapa_iv(A).get(u), mapa_alertas(A).get(u)))
     return (f'<p class="nota">% del consumo del motor en ralentí de cada unidad, últimas {len(ult)} semanas (la más reciente a la derecha). '
-            'El borde naranja marca las semanas en que la unidad quedó por encima de la flota. «Última vs 4 anteriores» compara la última semana '
+            'El borde naranja marca las semanas en que la unidad quedó por encima de la flota; «⚠ taller», las que están en la alerta de taller. «Última vs 4 anteriores» compara la última semana '
             'con el promedio de las cuatro anteriores: ▼ es mejora. Arriba, las que rankearon en la última semana; abajo, las que quedaron fuera '
             '(poco motor, par gemelo o sin datos esa semana). Tocá una patente para ver su evolución completa.</p>'
             f'<div class="tw"><table class="unid"><thead><tr>{th}</tr></thead><tbody>{"".join(trs)}</tbody></table></div>'
             f'<h3>Evolución por unidad</h3>' + "".join(bloques))
 
 
-def bloque_unidad(u, mod, su, S, flota, meses, tag):
+def bloque_unidad(u, mod, su, S, flota, meses, tag, ivs=None, alerta=None):
     ids = [s["id"] for s in S if s["id"] in su]
     vals = [su[i].pct for i in ids]
     ref = [flota[i] for i in ids]
+    S_lh = {s["id"]: s["T"]["lh"] for s in S}
     filas = []
     for i in reversed(ids):
         r = su[i]
@@ -586,10 +827,31 @@ def bloque_unidad(u, mod, su, S, flota, meses, tag):
                        n(m["T"]["pct_consumo"], 1) + NB + "%"])
     if fm:
         cuerpo += "<h4>Por mes</h4>" + tabla([("Mes", "l"), ("Motor L", "r"), ("Horas ralentí", "r"), ("Litros ralentí", "r"), ("% del consumo", "r"), ("L/h", "r"), ("Flota", "r")], fm)
+    extra = ""
+    if alerta:
+        extra += (f'<p class="aviso"><b>Para revisar en taller:</b> {alerta["racha"]} semanas seguidas por encima de la flota; la última, '
+                  f'{n(alerta["pct"], 1)}{NB}% del consumo contra {n(alerta["flota"], 1)}{NB}% de la flota (L/h {n(alerta["lh"], 2)} contra '
+                  f'{n(alerta["flota_lh"], 2)}).' + (" Se lee junto con su par gemelo." if len(alerta["unidades"]) > 1 else "") + "</p>")
+    if ivs:
+        lis = "".join(f'<li>{fecha_txt(y["fecha"])}' + (f' — {e(y["motivo"])}' if y.get("motivo") else "")
+                      + (f': L/h {n(y["lh_a"], 2)} → {n(y["lh_d"], 2)} {flecha_lh(y["d_lh"], y["d_rel"])}' if y["d_lh"] is not None
+                         else f': {e(ESTADO_IV[y["estado"]].format(d=len(y["despues"])))}')
+                      + (" (par leído junto)" if y["par"] else "") + "</li>" for y in ivs)
+        marcas = []
+        for y in ivs:
+            k = next((j for j, i in enumerate(ids) if i >= y["semana"]), None)
+            if k is not None:
+                marcas.append((k, datetime.date.fromisoformat(y["fecha"]).strftime("%d/%m")))
+        lhs = [su[i].lh if not nulo(su[i].lh) else None for i in ids]
+        extra += ("<h4>Intervenciones</h4><ul>" + lis + "</ul>"
+                  + ("<h4>L/h en ralentí, semana a semana</h4>" if len(ids) > 1 else "")
+                  + (svg_serie([etq(i) for i in ids], lhs, [S_lh[i] for i in ids], marcas=marcas, dec=2, sufijo="L/h",
+                               aria="L/h en ralentí de la unidad, semana a semana") if len(ids) > 1 else ""))
     ult = su[ids[-1]]
     sm = f"última semana {n(ult.pct, 1)}{NB}% del consumo · {n(ult.lh, 2)} L/h · {len(ids)} semana" + ("" if len(ids) == 1 else "s")
     return (f'<details class="hist" id="ral-u-{e(u)}" data-u="{e(u)}"><summary><b>{e(u)}</b> {e(mod)}{tag} <span class="sm">{sm}</span></summary>'
             f'<p class="vtm"><button type="button" class="bt" data-ficha="{e(u)}">Ver la unidad en todos los informes</button></p>'
+            + extra + ("<h4>% del consumo del motor en ralentí</h4>" if ivs and len(ids) > 1 else "")
             + (svg_serie([etq(i) for i in ids], vals, ref) if len(ids) > 1 else "") + cuerpo + "</details>")
 
 
@@ -618,7 +880,9 @@ def html(A):
                     + f'<h3>Ranking por litros de ralentí</h3><p class="nota">De mayor a menor según los litros que cada unidad quemó en ralentí en la semana. Resumen de rendimientos de My Scania, lunes a domingo, todas sus unidades. '
                     f'El ralentí ya está dentro de los litros del motor: no se suma. L/h = litros de ralentí / horas de ralentí. Fuera del ranking: menos de '
                     f'{n(C.RALENTI_MIN_MOTOR_L_SEMANA)} L de motor en la semana y el par gemelo (va en su propia fila). La toma de fuerza no se muestra.</p>'
-                    + ranking(s, prev, A["seg"])))
+                    + ranking(s, prev, A["seg"], mapa_alertas(A))))
+        sec.insert(0, ("taller", "Para revisar en taller", alertas_html(A)))
+        sec.insert(2, ("intervenciones", "Intervenciones", intervenciones_html(A)))
     an = anual_html(A)
     if an:
         sec.append(("anio", "Ralentí del año vs ideal", an))
@@ -630,7 +894,9 @@ def html(A):
         sh = semanas_html(A)
         if sh:
             sec.append(("semanas", "Semanas anteriores", sh))
-    sub = (f"Semana del {etq(S[-1]['id'], True)} · {len(S)} semana" + ("" if len(S) == 1 else "s") + " cargada" + ("" if len(S) == 1 else "s")) if S \
+    na = len(A.get("alertas") or [])
+    sub = (f"Semana del {etq(S[-1]['id'], True)} · {len(S)} semana" + ("" if len(S) == 1 else "s") + " cargada" + ("" if len(S) == 1 else "s")
+           + (f" · {na} unidad{'' if na == 1 else 'es'} para revisar en taller" if na else "")) if S \
         else "Todavía no hay semanas cargadas: por ahora, solo los datos de cada mes."
     nav = "".join(f'<a href="#{pid}-{sid}">{t}</a>' for sid, t, _ in sec)
     cuerpo = "".join(f'<section id="{pid}-{sid}"><h2>{t}</h2>{h}</section>' for sid, t, h in sec)
@@ -651,4 +917,9 @@ def control(A):
                     "sin_rankear": int((~s["W"].rankea).sum())})
     seg = [{"unidad": u, "desde": x["desde"], "hasta": x.get("hasta"), "base": x["base_pct"], "ultima": x["act_pct"], "semanas": x["semanas"]}
            for u, x in A["seg"].items()]
-    return {"semanas": out, "seguimiento": seg}
+    al = [{"unidad": a["unidad"], "racha": a["racha"], "pct": a["pct"], "flota": a["flota"], "lh": a["lh"], "flota_lh": a["flota_lh"]}
+          for a in A.get("alertas") or []]
+    iv = [{"unidad": y["nombre"], "fecha": y["fecha"], "motivo": y.get("motivo") or "", "lh_a": y["lh_a"], "lh_d": y["lh_d"], "d_lh": y["d_lh"],
+           "d_rel": y["d_rel"], "antes": len(y["antes"]), "despues": len(y["despues"]), "flota_a": y["flota_a"], "flota_d": y["flota_d"],
+           "estado": y["estado"]} for y in A.get("iv") or []]
+    return {"semanas": out, "seguimiento": seg, "alertas": al, "intervenciones": iv}
