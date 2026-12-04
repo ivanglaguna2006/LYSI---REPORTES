@@ -293,6 +293,16 @@ th[aria-sort=descending]:after{content:" ▼";font-size:.72em}
 #ficha .rep{font:600 13px var(--ti);letter-spacing:.1em;text-transform:uppercase;color:var(--lima2);margin:26px 0 -8px}
 #ficha th{position:static;white-space:normal}
 @media (max-width:640px){.busb span{display:none}.busb{padding:7px 10px}#bus-barra{padding:6px 16px 8px}#bus-res{left:16px;right:16px}#ficha .fi{padding:0 14px 30px}#ficha h2{font-size:20px}.filt input{width:100%}}
+/* Flechas de la barra de pestañas: aparecen solo cuando hay pestañas fuera de la vista de ese lado */
+.tabs-w{position:relative;max-width:1680px;margin:0 auto}
+.tabs-w .tabs{-webkit-mask-image:none;mask-image:none;scroll-behavior:smooth}
+.tabs-fl{position:absolute;top:0;bottom:3px;z-index:2;width:46px;display:flex;align-items:center;border:0;padding:0;margin:0;cursor:pointer;color:var(--ink);background:none}
+.tabs-fl[hidden]{display:none}
+.tabs-fl svg{width:30px;height:30px;padding:5px;border-radius:50%;background:#fff;border:1px solid var(--ln);box-shadow:0 1px 4px rgba(0,0,0,.12);flex:none}
+.tabs-fl:hover svg{border-color:var(--ink)}
+.tabs-fl.izq{left:0;justify-content:flex-start;padding-left:4px;background:linear-gradient(90deg,#fff 60%,rgba(255,255,255,0))}
+.tabs-fl.der{right:0;justify-content:flex-end;padding-right:4px;background:linear-gradient(270deg,#fff 60%,rgba(255,255,255,0))}
+@media (pointer:coarse){.tabs-fl{width:52px}.tabs-fl svg{width:36px;height:36px;padding:7px}}
 @media print{.filt,#bus-barra,#ficha,.busb{display:none!important}td.un{text-decoration:none}th[aria-sort]:after{content:""}}
 #imp-menu hr{border:0;border-top:1px solid var(--ln);margin:5px 4px;width:auto}
 #xls-msj{margin:4px 12px 6px;font-size:13px;color:#C62828}
@@ -545,7 +555,7 @@ table.vd-tab td.vel-c select{max-width:120px}
 <footer class="fin"><span>LYSI · Plataforma de reportes</span><span id="actualizado"></span></footer></div>
 
 <div id="app" hidden><a class="saltar" href="#contenido">Saltar al contenido</a><div class="cab"><div class="in"><span class="logo"><svg class="lgm" viewBox="0 0 960 920" role="img" aria-label="LYSI"><use href="#lg"/></svg></span><span class="donde" id="donde"></span><button id="bus-btn" class="bt busb" type="button" aria-label="Buscar en este reporte" aria-controls="bus-barra" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Buscar</span></button><div class="imp"><button id="imp-btn" class="bt" type="button" aria-label="Descargar en Excel, imprimir o guardar en PDF" aria-controls="imp-menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8.5V3.5h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A2 2 0 0 1 5.5 8.5h13a2 2 0 0 1 2 2v5A1.5 1.5 0 0 1 19 17h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg><span>Descargar / Imprimir</span></button><div id="imp-menu" hidden><button type="button" data-imp="resumen">Solo el resumen<small>Para imprimir o guardar en PDF: la primera sección</small></button><button type="button" data-imp="todo">Todo lo de esta pestaña<small>Todas las secciones, con los detalles abiertos</small></button><hr><button type="button" data-xls="esta">Excel de esta pestaña<small>Las tablas y los indicadores que estás viendo</small></button><button type="button" data-xls="todo">Excel de todo el reporte<small>Una hoja por cada pestaña</small></button><button type="button" data-orig="resultados" hidden>Excel original: resultados del año<small>El archivo tal como se generó, con su formato</small></button><button type="button" data-orig="mensual" hidden>Excel original: mes a mes<small>El archivo tal como se generó, con su formato</small></button><p id="xls-msj" role="status" hidden></p></div></div><button id="salir" type="button">Cerrar</button></div>
-<div class="tabs" id="tabs" role="navigation" aria-label="Apartados"></div>
+<div class="tabs-w"><button type="button" class="tabs-fl izq" id="tabs-izq" aria-label="Ver pestañas anteriores" tabindex="-1" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tabs" id="tabs" role="navigation" aria-label="Apartados"></div><button type="button" class="tabs-fl der" id="tabs-der" aria-label="Ver más pestañas" tabindex="-1" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <div id="bus-barra" hidden><input id="bus" type="search" placeholder="Buscar patente, interno, chofer o proveedor…" aria-label="Buscar en este reporte" autocomplete="off"><div id="bus-res" hidden></div></div>
 <div id="previa" hidden><b>Vista previa.</b> Así va a quedar; todavía no está publicado. <button type="button" id="volver-adm">Volver a administración</button></div>
 <div id="herr-barra" hidden><b>Control RENPRE.</b> <span id="herr-barra-t"></span> <button type="button" id="herr-otros">Procesar otros archivos</button></div></div>
@@ -722,6 +732,19 @@ window.__lysi={sha256:sha256,pbkdf2:pbkdf2,ctr:ctr,hmac:hmac,hmacEst:hmacEst,abr
 
 var VISTOS={},CLAVE=null,IDX=null,HALL=[];
 var $=function(id){return document.getElementById(id);};
+// Barra de pestañas: flechas a los costados, rueda del mouse y arrastre para moverse cuando no entran todas.
+(function(){var tb=$("tabs"),iz=$("tabs-izq"),de=$("tabs-der");if(!tb||!iz||!de)return;
+ function act(){var m=tb.scrollWidth-tb.clientWidth;iz.hidden=!(m>2&&tb.scrollLeft>2);de.hidden=!(m>2&&tb.scrollLeft<m-2);}
+ function mover(s){var d=s*Math.max(160,Math.round(tb.clientWidth*.7));if(tb.scrollBy)tb.scrollBy({left:d,behavior:"smooth"});else tb.scrollLeft+=d;}
+ iz.addEventListener("click",function(){mover(-1);});de.addEventListener("click",function(){mover(1);});
+ tb.addEventListener("scroll",act,{passive:true});window.addEventListener("resize",act);
+ tb.addEventListener("wheel",function(e){if(tb.scrollWidth<=tb.clientWidth+2||e.ctrlKey)return;var d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!d)return;if(e.deltaMode===1)d*=32;tb.style.scrollBehavior="auto";tb.scrollLeft+=d;tb.style.scrollBehavior="";e.preventDefault();},{passive:false});
+ var arr=null;tb.addEventListener("mousedown",function(e){if(e.button!==0)return;arr={x:e.clientX,s:tb.scrollLeft,mov:false};});
+ window.addEventListener("mousemove",function(e){if(!arr)return;var dx=e.clientX-arr.x;if(!arr.mov&&Math.abs(dx)>6){arr.mov=true;tb.style.scrollBehavior="auto";}if(arr.mov){tb.scrollLeft=arr.s-dx;e.preventDefault();}});
+ window.addEventListener("mouseup",function(){if(arr&&arr.mov){tb.style.scrollBehavior="";var f=function(ev){ev.stopPropagation();ev.preventDefault();};tb.addEventListener("click",f,true);setTimeout(function(){tb.removeEventListener("click",f,true);},0);}arr=null;});
+ if(window.MutationObserver)new MutationObserver(function(){setTimeout(act,0);}).observe(tb,{childList:true});
+ if(window.ResizeObserver)new ResizeObserver(act).observe(tb);
+ act();})();
 var acceso=$("acceso"),app=$("app"),adm=$("adm"),cont=$("contenido");
 var MESES=["","enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 var TIPOS=[["cargas","Cargas de la tarjeta YPF","ReporteConsumos"],["filarus","Km de Filarus","KmRecorridos"],["malla","Malla de tanque de My Scania","Informe de combustible"],["resumen","Resumen de My Scania","Resumen de rendimientos"]];
