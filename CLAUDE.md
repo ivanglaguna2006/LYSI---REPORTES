@@ -93,10 +93,18 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
 3. Control, sin publicar: `LYSI_LLAVE_VEL=<ruta de la llave> python3 cargar_velocidades.py <export.xlsx> --semana AAAA-MM-DD`
    (el lunes; la llave se toma de la carpeta de Ivo con las herramientas de su PC). Sin `--semana` el archivo se reparte
    por semana (historia). Para cambiar mails o la contraseña del informe se usa `LYSI_ADMIN` (+ `LYSI_VELOCIDADES`).
-4. Mostrarle el control a Ivo (eventos por nivel, +80 por chofer, datos raros) y **esperar su OK**. Sin OK no se publica.
-5. Con su OK: repetir con `--publicar`, commit y push de `datos.json`. Después avisar por mail a las compañeras
-   (Gmail de Ivo): solo que hay una semana nueva y cuántos +80 tiene, con el link a la app; sin nombres ni detalles.
+4. **Sin OK de Ivo** (decisión de Ivo, 09/12/2026): si el control dice «Resultado: se puede publicar», tiene eventos y
+   todos son de la semana pedida, se publica directo. Si da error de archivo, otra semana, 0 eventos o «no se puede
+   publicar», no se publica y se le avisa a Ivo con el texto tal como sale. Si la semana ya está en
+   `info.velocidades.semanas`, no se hace nada.
+5. Publicar: `git pull` (si cambió `datos.json` desde el control, se vuelve a correr el control), repetir con
+   `--publicar`, commit y push de `datos.json`. Después avisar por mail a las compañeras (Gmail de Ivo): solo que hay
+   una semana nueva y cuántos +80 tiene, con el link a la app; sin nombres ni detalles. A Ivo se le manda el control
+   (eventos por nivel, +80 por chofer, unidades top, datos a revisar) avisando que ya quedó publicado.
 6. Si Filarus pide iniciar sesión o no responde, no se publica: se le avisa a Ivo.
+7. Notas de la tarea programada: un archivo recién bajado puede dar «hardlinked» al stagearlo; se espera unos segundos y
+   se reintenta. Para verificar lo publicado no se baja `datos.json` entero en Chrome (pesa ~9 MB y cuelga la pestaña):
+   `fetch` con `Range: bytes=-6000` y buscar `"ultima"` dentro de `"velocidades"`.
 
 ## Ralentí semanal (pestaña del Informe de combustible)
 
