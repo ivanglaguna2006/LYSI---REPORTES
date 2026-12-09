@@ -204,8 +204,8 @@ Una tarea programada los días 1 y 16 suma la quincena anterior a la planilla ac
 - Período de cada corrida: el día 16 va del 1 al 15 del mes; el día 1, del 16 al último día del mes anterior.
 - Referencia: 18/09 al 30/11/2026 = 403 circulaciones (257 TRAFICO, 146 INICIO DE JORNADA), 2 685 min autorizados y
   20 653 operativos, 7 días sin reporte (27/09, 12/10, 18/10, 01/11, 15/11, 22/11, 29/11).
-- La planilla procesada se manda por mail desde el Gmail de Ivo, adjunta, al destinatario que él defina (hasta que lo defina,
-  a su propio Gmail). Si Filarus pide iniciar sesión o falla un día, no se toca la planilla: se le avisa a Ivo.
+- La planilla procesada se manda por mail desde el Gmail de Ivo, adjunta, a Natalia Di Lella
+  (natalia.dilella@lservicios.com.ar), cada vez que se suma una quincena completa y pasa la validación (decisión de Ivo, 09/12/2026). Si Filarus pide iniciar sesión o falla un día, no se toca la planilla: se le avisa a Ivo.
 
 ## Control RENPRE
 
