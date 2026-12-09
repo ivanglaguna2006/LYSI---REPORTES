@@ -84,6 +84,10 @@ th[aria-sort=descending]:after{content:" ▼";font-size:.72em}
 .filt{display:flex;align-items:center;gap:10px;margin:8px 0 6px}
 .filt input{font:inherit;font-size:14.5px;padding:7px 11px;border:1px solid #8A8F84;border-radius:8px;width:min(300px,70%);background:#fff;color:var(--tx)}
 .filt span{color:var(--tx2);font-size:13.5px}
+table.plg tr.pl{display:none}
+.vermas{font:500 14px var(--cu);border:1px solid #8A8F84;background:#fff;color:var(--tx);border-radius:16px;padding:4px 13px;cursor:pointer;margin:-6px 0 14px}
+.vermas:hover{background:var(--bg2)}
+@media print{table.plg tr.pl{display:table-row}.vermas{display:none}}
 .nov{border:1px solid var(--ln);border-left:5px solid var(--lima);border-radius:8px;padding:12px 18px 12px;margin:16px 0;max-width:86em;background:#fff}
 .nov h3{margin:0 0 6px;font-size:18px}
 .nov ul{margin:0;padding-left:18px}
@@ -597,7 +601,11 @@ function realzar(){var i,st=cont.querySelectorAll("style");
  var tb=cont.querySelectorAll(".apartado:not(.gst) table");for(i=0;i<tb.length;i++){var rs=tb[i].tBodies[0]?tb[i].tBodies[0].rows:[],mx=0,j;
   for(j=0;j<rs.length&&j<40;j++)if(rs[j].cells[0])mx=Math.max(mx,(rs[j].cells[0].textContent||"").length);if(mx>26)tb[i].classList.add("c1l");}
  var gs=cont.querySelectorAll(".gfig img");for(i=0;i<gs.length;i++){var s=gs[i].closest("section"),h=s&&s.querySelector("h2"),n=h?h.textContent.trim():"";
-  gs[i].alt="Gráfico"+(n?": "+n:" del reporte");gs[i].setAttribute("role","button");gs[i].setAttribute("tabindex","0");gs[i].setAttribute("aria-label","Ampliar el gráfico"+(n?": "+n:""));}}
+  gs[i].alt="Gráfico"+(n?": "+n:" del reporte");gs[i].setAttribute("role","button");gs[i].setAttribute("tabindex","0");gs[i].setAttribute("aria-label","Ampliar el gráfico"+(n?": "+n:""));}
+ // franja del Informe de mantenimiento: cuántos días tienen los datos
+ var fs=cont.querySelectorAll(".gfranja [data-fecha]");for(i=0;i<fs.length;i++){var m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(fs[i].getAttribute("data-fecha"));if(!m||fs[i].getAttribute("data-dias"))continue;
+  var hoy=new Date(),d0=new Date(+m[1],+m[2]-1,+m[3]),dd=Math.round((new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate())-d0)/864e5);
+  if(dd>=0){fs[i].setAttribute("data-dias",dd);fs[i].insertAdjacentText("afterend",dd===0?" (de hoy)":dd===1?" (hace 1 día)":" (hace "+dd+" días)");}}}
 // Marca en la barra de secciones cuál se está leyendo.
 var ESP=0;
 function espiar(){if(ESP)return;ESP=1;(window.requestAnimationFrame||setTimeout)(function(){ESP=0;
@@ -787,7 +795,24 @@ function prepTablas(ap){if(!ap||ap.getAttribute("data-her"))return;ap.setAttribu
   var tw=t.closest(".tw");
   var pv=tw&&tw.previousElementSibling;
   if(n>=12&&tw&&!(pv&&pv.classList.contains("filt"))){var f=document.createElement("div");f.className="filt";
-   f.innerHTML='<input type="search" placeholder="Filtrar esta tabla…" aria-label="Filtrar esta tabla" autocomplete="off"><span role="status"></span>';tw.parentNode.insertBefore(f,tw);}}}
+   f.innerHTML='<input type="search" placeholder="Filtrar esta tabla…" aria-label="Filtrar esta tabla" autocomplete="off"><span role="status"></span>';tw.parentNode.insertBefore(f,tw);}
+  // Informe de mantenimiento: una tabla de más de PLG_MAX filas muestra las primeras PLG_VER y un botón para ver todas
+  var nd=0;for(j=0;j<tb.rows.length;j++)if(posic(tb.rows[j])===ref&&!esTotal(tb.rows[j]))nd++;
+  if(ap.classList.contains("gst")&&nd>PLG_MAX&&tw&&!t.classList.contains("plg")){t.classList.add("plg");t.setAttribute("data-n",nd);
+   var b=document.createElement("button");b.type="button";b.className="vermas";tw.parentNode.insertBefore(b,tw.nextSibling);plegar(t);}}}
+var PLG_MAX=15,PLG_VER=10;
+function esTotal(r){var c=r.cells[0];return r.classList.contains("gtot")||(c&&/^(sub)?total\b/i.test(limpio(c)));}
+// Marca qué filas quedan ocultas. Con el filtro escrito o con «Ver todas» abierto no oculta nada. Solo cambia la vista.
+function plegar(t){if(!t||!t.classList.contains("plg"))return;var tw=t.closest(".tw"),b=tw&&tw.nextElementSibling,f=tw&&tw.previousElementSibling,
+  q=f&&f.classList.contains("filt")&&f.firstChild.value.trim(),abierta=t.hasAttribute("data-abierta"),rs=t.tBodies[0].rows,ref=posic(t.tHead.rows[0]),v=0,i;
+ for(i=0;i<rs.length;i++){var r=rs[i],ult=i===rs.length-1;
+  if(q||abierta||(ult&&esTotal(r))){r.classList.remove("pl");continue;}
+  r.classList.toggle("pl",v>=PLG_VER);if(posic(r)===ref&&!esTotal(r))v++;}
+ if(b&&b.classList.contains("vermas")){b.hidden=!!q;b.textContent=abierta?"Ver menos":"Ver las "+t.getAttribute("data-n")+" filas";b.setAttribute("aria-expanded",abierta?"true":"false");}
+ sombras();}
+document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest(".vermas");if(!b)return;var tw=b.previousElementSibling,t=tw&&tw.querySelector("table.plg");if(!t)return;
+ if(t.hasAttribute("data-abierta"))t.removeAttribute("data-abierta");else t.setAttribute("data-abierta","1");plegar(t);
+ if(!t.hasAttribute("data-abierta")){try{tw.scrollIntoView({block:"nearest"});}catch(e){}}});
 function claveOrden(t){if(!t||t==="—"||t==="-")return null;var n=numero(t);if(n)return{n:n.v};
  var m=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s+(\d{1,2}):(\d\d))?/.exec(t);if(m)return{n:(Number(m[3]||2000)*372+Number(m[2])*31+Number(m[1]))*1440+Number(m[4]||0)*60+Number(m[5]||0)};
  return{s:norm(t)};}
@@ -802,10 +827,10 @@ function ordenar(th){var cab=th.parentNode,t=cab.closest("table"),tb=t.tBodies[0
     if(p.n!==undefined&&q.n!==undefined)return (p.n-q.n)*sg||x.i-y.i;if(p.n!==undefined)return -1;if(q.n!==undefined)return 1;return p.s.localeCompare(q.s,"es")*sg||x.i-y.i;});
    seg.forEach(function(z){out.push(z.r);});seg=[];};
   rows.forEach(function(r,i){if(posic(r)===ref){var c=celdaEn(r,pos);seg.push({r:r,i:i,k:claveOrden(c?limpio(c):"")});}else{cerrar();out.push(r);}});cerrar();rows=out;}
- rows.forEach(function(r){tb.appendChild(r);});sombras();}
-function filtrar(inp){var f=inp.parentNode,tw=f.nextElementSibling,t=tw&&tw.querySelector("table");if(!t||!t.tHead)return;var ref=posic(t.tHead.rows[0]),q=norm(inp.value),rs=t.tBodies[0].rows,n=0,v=0,i;
- for(i=0;i<rs.length;i++){if(posic(rs[i])!==ref)continue;n++;var ok=!q||norm(rs[i].textContent).indexOf(q)>=0;rs[i].hidden=!ok;if(ok)v++;}
- f.lastChild.textContent=q?v+" de "+n+" filas":"";sombras();}
+ rows.forEach(function(r){tb.appendChild(r);});plegar(t);sombras();}
+function filtrar(inp){var f=inp.parentNode,tw=f.nextElementSibling,t=tw&&tw.querySelector("table");if(!t||!t.tHead)return;var ref=posic(t.tHead.rows[0]),q=norm(inp.value),ws=q?q.split(" "):[],rs=t.tBodies[0].rows,n=0,v=0,i;
+ for(i=0;i<rs.length;i++){if(posic(rs[i])!==ref)continue;n++;var tx=norm(rs[i].textContent),ok=ws.every(function(w){return tx.indexOf(w)>=0;});rs[i].hidden=!ok;if(ok)v++;}
+ f.lastChild.textContent=q?v+" de "+n+" filas":"";plegar(t);sombras();}
 document.addEventListener("input",function(ev){var t=ev.target;if(t&&t.parentNode&&t.parentNode.classList&&t.parentNode.classList.contains("filt"))filtrar(t);});
 
 // ── Novedades del mes ──
@@ -861,6 +886,7 @@ function buscar(){var q=norm($("bus").value),res=$("bus-res");HALL=[];if(q.lengt
  res.innerHTML=h;res.hidden=false;}
 function irA(x){$("bus-res").hidden=true;mostrar(x.a.id,false);var e=x.e,d=e.closest("details");while(d){d.open=true;d=d.parentNode.closest?d.parentNode.closest("details"):null;}
  if(e.hidden){var tw=e.closest(".tw"),f=tw&&tw.previousElementSibling;if(f&&f.classList.contains("filt")){f.firstChild.value="";filtrar(f.firstChild);}}
+ var tp=e.closest("table.plg");if(tp&&(e.closest("tr.pl")||e.classList.contains("pl"))){tp.setAttribute("data-abierta","1");plegar(tp);}
  setTimeout(function(){try{e.scrollIntoView({block:"center",behavior:"auto"});}catch(err){e.scrollIntoView();}e.classList.add("hit");setTimeout(function(){e.classList.remove("hit");},2700);sombras();},80);}
 function barraBus(v){$("bus-barra").hidden=!v;$("bus-btn").setAttribute("aria-expanded",v?"true":"false");if(v){setTimeout(function(){try{$("bus").focus();}catch(e){}},30);}else{$("bus").value="";$("bus-res").hidden=true;}medir();}
 var BT=0;$("bus").addEventListener("input",function(){clearTimeout(BT);BT=setTimeout(buscar,180);});

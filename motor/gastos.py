@@ -581,6 +581,7 @@ RUBROS = [("MANTENIMIENTO", "Mantenimiento general"), ("SCANIA OS", "OS unidades
           ("GOMERÍA", "Gomería"), ("RESIDUOS", "Residuos")]
 PROV_CONTRATO = "Scania Argentina S.A.U"
 SIN_MODELO = "Sin dato"
+SIN_ID = "Sin identificar (renglón de factura)"
 _TIPEOS = {"MAS LED (Repuestos automotor)}": "MAS LED (Repuestos automotor)"}
 
 
@@ -748,7 +749,8 @@ def armar_proveedores_scania(wb_mensual, wb_flota=None):
         d = prov.setdefault(k, {"n": x["prov"], "rub": {}, "mes": {}, "os": 0})
         d["rub"][x["rubro"]] = d["rub"].get(x["rubro"], 0) + x["total"]
         d["mes"][x["mes"]] = d["mes"].get(x["mes"], 0) + x["total"]
-        d["os"] += 1
+        if x["total"] >= 0:     # una nota de crédito resta su monto pero no es una OS
+            d["os"] += 1
     cont_mes = {}
     for c in contrato:
         if c["c"]:
@@ -804,14 +806,15 @@ def armar_proveedores_scania(wb_mensual, wb_flota=None):
             u_de(x["equipo"])["os"].append(x)
     sin_mod = []
     for k, u in uni.items():
+        u["sin_id"] = k.lower().startswith("sin identificar")
         dato = flota["pat"].get(u["pat"]) or next((flota["pat"].get(p) for p in u["pat"].split("/") if p in flota["pat"]), None) or flota["int"].get(k)
-        u["modelo"] = dato["modelo"] if dato else SIN_MODELO
+        u["modelo"] = dato["modelo"] if dato else (SIN_ID if u["sin_id"] else SIN_MODELO)
         u["anio"] = dato["anio"] if dato else None
         u["obs"] = dato["obs"] if dato else ""
         u["c_tot"] = sum(u["cont"].values())
         u["o_tot"] = sum(x["total"] for x in u["os"])
         u["tot"] = u["c_tot"] + u["o_tot"]
-        if not dato and not k.lower().startswith("sin identificar"):
+        if not dato and not u["sin_id"]:
             sin_mod.append(f'{u["pat"] or "sin patente"} ({k})')
     us = sorted(uni.values(), key=lambda u: (-u["tot"], u["eq"]))
     tot_s = sum(u["tot"] for u in us)
@@ -821,7 +824,10 @@ def armar_proveedores_scania(wb_mensual, wb_flota=None):
     for u in us:
         m = mods.setdefault(u["modelo"], {"n": 0, "km": 0, "c": 0, "on": 0, "o": 0})
         m["n"] += 1; m["km"] += u["km"]; m["c"] += u["c_tot"]; m["on"] += len(u["os"]); m["o"] += u["o_tot"]
-    orden_m = sorted(mods, key=lambda m: (m == SIN_MODELO, -(mods[m]["c"] + mods[m]["o"])))
+    orden_m = sorted(mods, key=lambda m: (m in (SIN_MODELO, SIN_ID), m == SIN_ID, -(mods[m]["c"] + mods[m]["o"])))
+    n_cam = len([u for u in us if not u["sin_id"]])
+    n_sid = len(us) - n_cam
+    cam_txt = f"{n_cam} camiones" + (f" + {n_sid} renglones de factura sin identificar" if n_sid else "")
     fm = [[f"<b>{e(m)}</b>", str(mods[m]["n"]), _num(mods[m]["km"], 0, True), _pesos(mods[m]["c"]), str(mods[m]["on"]), _pesos(mods[m]["o"]),
            f'<b>{_pesos(mods[m]["c"] + mods[m]["o"])}</b>', _pesos((mods[m]["c"] + mods[m]["o"]) / mods[m]["n"]),
            f'{_num((mods[m]["c"] + mods[m]["o"]) * 100 / tot_s, 1, True)}%' if tot_s else "-"] for m in orden_m]
@@ -861,23 +867,65 @@ def armar_proveedores_scania(wb_mensual, wb_flota=None):
         aviso = f'<p class="aviso">⚠ {len(sin_mod)} camiones no están en el Excel de flota y quedan «{SIN_MODELO}»: {e(", ".join(sin_mod))}. Sumalos al Excel de flota y volvé a cargar.</p>'
     pg2 = (f'<div class="apartado gst" id="gsc" hidden><header class="aph"><h1>Scania por camión</h1><p>{e(periodo)} · contrato por km (facturas de Scania, sin impuestos) '
            f'+ las OS de cada camión Scania, con su patente, modelo y año.</p></header>'
-           + _kpis([("Total Scania", _pesos(tot_s), f"{len(us)} camiones"), ("Contrato por km", _pesos(c_s), ("sin factura: " + ", ".join(pend)) if pend else ""),
-                    ("OS de los camiones", _pesos(o_s), f"{n_os_s} OS"), ("Modelos", str(len([m for m in mods if m != SIN_MODELO])), "")])
+           + _kpis([("Total Scania", _pesos(tot_s), cam_txt), ("Contrato por km", _pesos(c_s), ("sin factura: " + ", ".join(pend)) if pend else ""),
+                    ("OS de los camiones", _pesos(o_s), f"{n_os_s} OS"), ("Modelos", str(len([m for m in mods if m not in (SIN_MODELO, SIN_ID)])), "")])
            + aviso
            + "<section><h2>Por modelo</h2>" + _tabla(["Modelo", "Camiones", "Km facturados", "Contrato", "OS", "Monto OS", "Total", "Promedio por camión", "% del total"], fm, tm)
            + "</section><section><h2>Por camión</h2><p class=\"nota\">De mayor a menor gasto. El detalle de cada uno está abajo, agrupado por modelo.</p>"
            + _tabla(["Patente", "Interno", "Modelo", "Año", "Km facturados", "Contrato", "OS", "Monto OS", "Total"], fu, tu, der={4, 5, 6, 7, 8})
            + "</section><section><h2>Qué se le hizo a cada camión</h2><p class=\"nota\">Tocá un camión para ver su contrato mes a mes y cada OS: fecha, proveedor, trabajo y monto. El sistema no carga la tarea realizada: se muestra el trabajo pedido y, si es distinto, el detalle del material u observación del proveedor.</p>"
            + "".join(det) + "</section></div>")
-    control = {"proveedores": len(lista), "total": total, "os": n_os, "camiones": len(us), "scania": tot_s, "sin_modelo": sin_mod,
+    control = {"proveedores": len(lista), "total": total, "os": n_os, "camiones": n_cam, "sin_identificar": n_sid, "scania": tot_s, "sin_modelo": sin_mod,
                "modelos": {m: mods[m]["n"] for m in orden_m}, "sin_factura": pend}
     return pg1 + pg2, control
 
 
-CSS_EXTRA = (".gst tr.gtot td{border-top:2px solid var(--ink);background:var(--bg2)}"
+CSS_EXTRA = (".gst .aph p.largo{font-size:13px;letter-spacing:.03em;color:var(--tx2);margin:4px 0 0}"
+             ".gst p.gfranja{margin:10px 0 4px;padding:6px 11px;border-left:3px solid var(--lima);background:var(--bg2);font-size:13.5px;color:var(--tx2)}"
+             ".gst p.gfranja b{color:var(--tx)}"
+             ".gst tr.gtot td{border-top:2px solid var(--ink);background:var(--bg2)}"
              ".gst details.hist .tw{margin:4px 13px 12px;border:1px solid var(--ln);border-radius:6px}"
              ".gst details.hist p.aviso,.gst details.hist p.nota{margin:8px 13px}"
              ".gst details.hist h4{font:600 15px var(--ti);margin:14px 13px 6px}")
+
+
+def _titulo_corto(tipo, hoja, titulo):
+    """Nombre corto de la página: el de la hoja (el mismo del botón). El título largo del Excel queda debajo."""
+    if tipo == "mensual":
+        if not es_mes(hoja):
+            return "Mes a mes"
+        anio = re.search(r"\b(20\d\d)\b", str(titulo or ""))
+        base = re.sub(r"\s*\(parcial\)", "", hoja, flags=re.I).strip()
+        return base + (" " + anio.group(1) if anio else "") + (" (parcial)" if "parcial" in hoja.lower() else "")
+    return hoja.strip()
+
+
+def _sin_factura(wb_mensual):
+    """Meses del reporte mensual sin factura del contrato Scania cargada."""
+    _, contrato, meses = _datos_mensual(wb_mensual)
+    con = {c["mes"] for c in contrato if c["c"]}
+    return [MESES[m].capitalize() for m, _ in meses if m not in con] if contrato else []
+
+
+def _franja(libros, sin_fac):
+    """Una línea arriba de cada página: de qué fecha son los datos y qué falta. No calcula nada del reporte."""
+    fechas = []
+    for t in ("mensual", "resultados"):
+        if t in libros:
+            m = re.search(r"(20\d\d)-(\d\d)-(\d\d)", libros[t][0])
+            if m:
+                fechas.append(f"{m.group(3)}/{m.group(2)}/{m.group(1)}")
+    partes = []
+    if fechas:
+        f = max(fechas, key=lambda x: x[6:] + x[3:5] + x[:2])
+        partes.append(f'Datos al <b data-fecha="{f[6:]}-{f[3:5]}-{f[:2]}">{f}</b>')
+    if "mensual" in libros:
+        parc = [h for h in libros["mensual"][2].sheetnames if es_mes(h) and "parcial" in h.lower()]
+        if parc:
+            partes.append(e(", ".join(re.sub(r"\s*\(parcial\)", "", h, flags=re.I) for h in parc)) + " parcial")
+    if sin_fac:
+        partes.append("Falta la factura Scania de " + e(" y ".join([", ".join(sin_fac[:-1]), sin_fac[-1]] if len(sin_fac) > 1 else sin_fac).lower()))
+    return f'<p class="gfranja">{" · ".join(partes)}</p>' if partes else ""
 
 
 def procesar(carpeta):
@@ -919,6 +967,13 @@ def procesar(carpeta):
             planes.append(("mensual", h, "gm%02d" % i, h))
     est = Estilos()
     partes, vacias = [], 0
+    sin_fac = []
+    if "mensual" in libros:
+        try:
+            sin_fac = _sin_factura(libros["mensual"][2])
+        except Exception:
+            sin_fac = []
+    estado = _franja(libros, sin_fac)
     for tipo in ("resultados", "mensual"):
         if tipo not in libros:
             continue
@@ -933,19 +988,22 @@ def procesar(carpeta):
             titulo, sub, color, cuerpo = hoja_html(wb, ws, ids, dib.get(h, []), est)
             if not cuerpo:
                 vacias += 1
+            corto = _titulo_corto(tipo, h, titulo)
             nav = ""
             if tipo == "resultados":
                 nav = '<nav class="chips" aria-label="Hojas del reporte de resultados">' + "".join(
                     f'<button type="button" data-ir="{i2}"{" aria-current=true" if i2 == i else ""}>{e(et2)}</button>'
                     for t2, _, i2, et2 in planes if t2 == "resultados") + "</nav>"
             partes.append(f'<div class="apartado gst" id="{i}"{" data-grupo=gr" if tipo == "resultados" else ""} hidden>'
-                          f'<header class="aph"><h1>{e(titulo)}</h1>{"<p>" + e(sub) + "</p>" if sub else ""}</header>{nav}{cuerpo}</div>')
+                          f'<header class="aph"><h1>{e(corto)}</h1>'
+                          + (f'<p class="largo">{e(titulo)}</p>' if titulo and _norm(titulo) != _norm(corto) else "")
+                          + f'{"<p>" + e(sub) + "</p>" if sub else ""}</header>{estado}{nav}{cuerpo}</div>')
             out["hojas"] += 1
     extra = ""
     if "mensual" in libros:
         try:
             extra, out["control_ps"] = armar_proveedores_scania(libros["mensual"][2], libros["flota"][2] if "flota" in libros else None)
-            extra = extra or ""
+            extra = (extra or "").replace("</header>", "</header>" + estado)
         except Exception as ex:
             out["errores"].append(f"No se pudieron armar las pestañas Proveedores y Scania por camión. Detalle: {type(ex).__name__}: {ex}")
     if vacias:

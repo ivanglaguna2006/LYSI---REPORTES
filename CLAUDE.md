@@ -238,10 +238,24 @@ Dos pestañas más del Informe de mantenimiento, después de «Resultados del a�
 - **Proveedores**: total por rubro (mantenimiento, OS unidades Scania, contrato, gomería, residuos), % y OS; y mes a mes.
 - **Scania por camión**: por modelo, por camión (patente, interno, modelo, año, km, contrato, OS, total) y un desplegable
   por camión, agrupado por modelo, con el contrato mes a mes y cada OS (qué se le hizo).
-- **Referencia** (mensual y general al 18/11/2026): 90 proveedores, 1 595 OS, $ 1 361 576 542; Scania 69 camiones,
-  $ 510 276 449 (contrato $ 249 697 210 ene–sep + OS $ 260 579 239). Con `flota 2025` quedan 13 camiones sin modelo
-  (AH743T…, AI…, T 055–T 057).
+- **Referencia** (mensual y general al 18/11/2026): 90 proveedores, 1 584 OS, $ 1 361 576 542; Scania 67 camiones
+  + 2 renglones de factura sin identificar (grupo propio, no «Sin dato»), $ 510 276 449 (contrato $ 249 697 210 ene–sep
+  + OS $ 260 579 239). Con `flota 2025` quedan 13 camiones sin modelo (AH743T…, AI…, T 055–T 057).
+- Las notas de crédito (renglones con total negativo) restan su monto pero **no cuentan como OS**, igual que en el Excel.
 - Para cargar: los tres Excel juntos en la carpeta de `cargar_gastos.py` o en Administración.
+
+### Pantalla del Informe de mantenimiento (09/12/2026)
+
+- Cada página lleva como título el nombre corto de la hoja (el mismo del botón); el título largo del Excel queda debajo,
+  chico (`_titulo_corto` en `motor/gastos.py`). Los meses quedan «Enero 2026», «Noviembre 2026 (parcial)»: las
+  Novedades del mes leen el mes de la primera palabra del título.
+- Arriba de cada página, una franja (`_franja`, clase `gfranja`): fecha de los datos (sale del nombre del Excel,
+  `…_AAAA-MM-DD.xlsx`), meses parciales y meses sin factura Scania. La app le agrega «(hace N días)».
+- Tablas de más de 15 filas (sin contar las de total): muestran 10 y un botón «Ver las N filas» (`plegar` en
+  `motor/app.py`; solo en `.gst`). Con texto en el filtro, o abierta, se ven todas; la fila TOTAL del final siempre.
+- El filtro de las tablas busca cada palabra por separado («TR 226 frenos»), en todos los informes.
+- Propuesta de reorganización completa del informe (críticas y destino de cada hoja): doc «Informe de mantenimiento —
+  Crítica y nueva distribución».
 
 ## Acciones por unidad (Informe de combustible)
 
