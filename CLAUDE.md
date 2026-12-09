@@ -198,7 +198,8 @@ Una tarea programada los días 1 y 16 suma la quincena anterior a la planilla ac
 - `sumar_nocturna.py <planilla.xlsx> <filarus.json> <salida.xlsx>`: agrega al final los días que la planilla todavía no tiene
   (un día ya presente no se toca; sale con código 3 si no había nada nuevo), con «NO HAY REPORTE» en los días sin
   circulaciones y el formato de la última fila con datos; después corre `nocturna.procesar` sobre la planilla entera y
-  `nocturna.verificar` contra la planilla con las filas sumadas. Imprime el resumen del período (circulaciones, TRAFICO /
+  `nocturna.verificar` contra la planilla con las filas sumadas. Usa el mismo código que la herramienta de la app: el resultado es
+  idéntico al que da «Circulación nocturna» con la misma planilla (comprobado celda por celda, valores y formato, 09/12/2026). Imprime el resumen del período (circulaciones, TRAFICO /
   INICIO DE JORNADA, minutos autorizados y operativos, días sin reporte, los 5 choferes con más minutos operativos).
 - Período de cada corrida: el día 16 va del 1 al 15 del mes; el día 1, del 16 al último día del mes anterior.
 - Referencia: 18/09 al 30/11/2026 = 403 circulaciones (257 TRAFICO, 146 INICIO DE JORNADA), 2 685 min autorizados y
