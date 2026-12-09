@@ -177,8 +177,9 @@ def sellar_acciones(nuevo, adm, llave):
         nuevo["cajas"].pop("acciones", None)
 
 
-def sellar(nuevo, adm, reporte, texto, z=False):
-    """Cifra el contenido de un reporte y arma sus accesos. Devuelve la clave maestra usada (bytes) o None en modo antiguo."""
+def sellar(nuevo, adm, reporte, texto, z=False, rotar=True):
+    """Cifra el contenido de un reporte y arma sus accesos. Devuelve la clave maestra usada (bytes) o None en modo antiguo.
+    rotar=False reusa la maestra vigente si la hay (Combustible: ver motor/carga.py, así la llave de carga sigue sirviendo)."""
     nuevo.setdefault("cajas", {})
     if not adm.get("usuarios"):
         adm.pop("usuarios", None)
@@ -189,7 +190,7 @@ def sellar(nuevo, adm, reporte, texto, z=False):
         nuevo.pop("accesos", None)
         nuevo["v"] = 2
         return None
-    k = maestra(adm, reporte)
+    k = (not rotar and maestra_actual(adm, reporte)) or maestra(adm, reporte)
     nuevo["cajas"][reporte] = cifrar(texto, k, z)
     if reporte == "combustible":
         sellar_acciones(nuevo, adm, k)

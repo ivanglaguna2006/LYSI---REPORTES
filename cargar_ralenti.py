@@ -14,7 +14,8 @@
 --semana es el lunes de la semana. Si no se da, se toma del encabezado del archivo.
 Intervención: --fecha es el día en que se hizo (cualquier día). Una unidad puede tener varias; misma unidad y misma
 fecha reemplaza la anterior. Se compara el L/h de hasta 4 semanas antes contra hasta 4 semanas después.
-La contraseña de administración se lee de LYSI_ADMIN (nunca se escribe en el repositorio).
+Se abre con LYSI_LLAVE_COMB (ruta de la llave de carga: la carga de los lunes, sin contraseña) o con LYSI_ADMIN
+(contraseña de administración). Ninguna de las dos se escribe en el repositorio.
 Se vuelve a armar todo Combustible con los archivos guardados (los meses no cambian) y, con --publicar, se
 reescribe datos.json. Después hay que hacer commit y push de datos.json."""
 import os
@@ -23,7 +24,7 @@ import json
 import base64
 import datetime
 
-from motor import portal as P, ralenti as RA, fuentes as F
+from motor import portal as P, ralenti as RA, fuentes as F, carga as CG
 from regenerar import armar, info_ralenti
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -48,7 +49,7 @@ def pct(v):
 
 def main():
     con_valor = {"--semana", "--seguir", "--desde", "--motivo", "--terminar", "--hasta", "--quitar-semana", "--intervencion", "--fecha",
-                 "--quitar-intervencion"}
+                 "--quitar-intervencion", "--llave-salida"}
     libres, salto = [], False
     for a in sys.argv[1:]:
         if salto:
@@ -65,16 +66,11 @@ def main():
     if not (archivo or seguir or terminar or quitar or ver or interv or quitar_iv):
         sys.exit(__doc__)
 
-    clave = os.environ.get("LYSI_ADMIN")
-    if not clave:
-        sys.exit("Falta la contraseña de administración en la variable de entorno LYSI_ADMIN.")
-    P.avisar("de administración", clave)
+    llave_salida = CG.opcion_llave_salida(sys.argv)
     ruta = os.path.join(AQUI, "datos.json")
     datos = json.load(open(ruta, encoding="utf-8"))
-    try:
-        adm = json.loads(P.descifrar(datos["admin"], clave))
-    except ValueError:
-        sys.exit("La contraseña de administración no corresponde a este datos.json.")
+    ctx = CG.abrir(datos, P)
+    adm = ctx["base"]
     ra = adm.setdefault("ralenti", {})
     ra.setdefault("semanas", {})
     ra.setdefault("seguimiento", {})
@@ -229,8 +225,7 @@ def main():
         return
     nuevo = dict(datos)
     nuevo["cajas"] = dict(datos.get("cajas", {}))
-    P.sellar(nuevo, adm, "combustible", r["html"])
-    nuevo["admin"] = P.cifrar(json.dumps(adm, ensure_ascii=False), clave)
+    CG.publicar(nuevo, datos, ctx, r["html"], P, llave_salida)
     nuevo["info"] = dict(antes)
     nuevo["info"]["generado"] = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M")
     info_ralenti(nuevo["info"], r)
