@@ -13,6 +13,7 @@ https://ivanglaguna2006.github.io/LYSI---REPORTES/
 - `motor/gastos.py`: pasa esos dos Excel a página, tal como están (no recalcula nada), y arma con el detalle de OS del
   mensual las pestañas «Proveedores» y «Scania por camión» (ver «Proveedores y Scania por camión»).
 - `regenerar.py`: vuelve a armar Combustible con los archivos ya cargados, sin sumar ninguno. Se usa después de un cambio de software en `motor/`.
+- `motor/carga.py`: la llave de carga de Combustible y la caja de sus fuentes (ver «Llave de carga de Combustible»).
 - `motor/renpre.py`: el cruce de remitos contra declaraciones RENPRE (herramienta «Declaraciones RENPRE» del inicio). Corre en el navegador con Pyodide (instala `xlrd` aparte para el .xls) y también desde la consola con `control_renpre.py`.
 - `control_renpre.py`: `python3 control_renpre.py <remitos.xlsx> <declaraciones.xls>` imprime el control en texto (`--html x.html` guarda la pantalla). No publica nada.
 - `motor/nocturna.py`: completa la planilla de circulación nocturna (herramienta «Circulación nocturna» del inicio). Corre en el navegador con Pyodide y desde la consola con `control_nocturna.py`.
@@ -150,7 +151,9 @@ pestañas (`data-ir="ral"`). Código: `motor/ralenti.py` (lectura, cálculo y pa
 1. `git pull`.
 2. Bajar de My Scania el **Resumen de rendimientos** de la semana anterior: Desde = lunes, Hasta = domingo, toda la flota.
    Guardar una copia en `Escritorio\LYSI\COMBUSTIBLE\RALENTI\Semana AAAA-MM-DD.xlsx` (lunes de la semana).
-3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_ralenti.py <archivo.xlsx> --semana AAAA-MM-DD`.
+3. Control, sin publicar: `LYSI_LLAVE_COMB=<ruta de la llave> python3 cargar_ralenti.py <archivo.xlsx> --semana AAAA-MM-DD`
+   (la llave está en `Escritorio\LYSI\COMBUSTIBLE\llave-carga-combustible.txt`; ver «Llave de carga de Combustible»).
+   Con `LYSI_ADMIN='<contraseña>'` en lugar de la llave funciona igual.
 4. Mostrarle a Ivo el control tal como sale (litros, % del consumo, horas, L/h, variación contra la semana anterior, las 5
    de más ralentí, cómo van las unidades en seguimiento, las unidades **para revisar en taller** y cómo van las
    **intervenciones**) y **esperar su OK**.
@@ -196,9 +199,10 @@ ReporteConsumos (tarjeta YPF), KmRecorridos (Filarus), Informe de combustible y 
 
 1. `git pull` de este repositorio antes de empezar (Ivo también puede publicar desde la app).
 2. Copiar los cuatro archivos a una carpeta vacía, sin renombrarlos.
-3. Pedirle a Ivo la contraseña de administración si no la dio en este chat. Usarla solo como variable de entorno; no escribirla en ningún archivo ni en un commit.
+3. Abrir con la llave de carga (`LYSI_LLAVE_COMB=<ruta>`, ver «Llave de carga de Combustible»); si no está, pedirle a
+   Ivo la contraseña de administración (`LYSI_ADMIN`). Las dos solo como variable de entorno; nunca en un archivo ni en un commit.
 4. Control, sin publicar:
-   `LYSI_ADMIN='<contraseña>' python3 cargar_mes.py AAAA-MM <carpeta>`
+   `LYSI_LLAVE_COMB=<ruta de la llave> python3 cargar_mes.py AAAA-MM <carpeta>` (o `LYSI_ADMIN='<contraseña>' …`)
 5. Mostrarle a Ivo el control tal como sale: km, litros, coeficiente, estados, si cierra la conciliación con YPF y la lista de unidades a investigar con su motivo. Es el checkpoint: **esperar su OK antes de publicar**.
 6. Con su OK: repetir el comando con `--publicar`, y después commit y push de `datos.json` a `main`. El sitio se actualiza en uno o dos minutos.
 7. Confirmarle qué meses quedaron publicados.
@@ -267,6 +271,29 @@ En «Consumo por unidad vs ideal» de cada mes hay una columna Acciones y en la 
 - Cada escritura relee el archivo antes de guardar: si no abre no lo pisa, y si dos personas guardan a la vez reintenta sobre lo nuevo. La versión anterior queda en el historial del repositorio privado.
 - Dar de baja a alguien de Combustible también implica **cambiar este token**, porque pudo quedárselo. Si el token vence, la app avisa y se carga uno nuevo en Administración.
 
+## Llave de carga de Combustible (pedido de Ivo, 09/12/2026)
+
+Para que la carga semanal de ralentí y la del mes corran como tarea programada sin la contraseña de administración.
+Código: `motor/carga.py` (Python) y `abrirBaseComb`, `admTexto`, `baseTexto`, `rotaComb`, `combLlave` en `motor/app.py`.
+
+- **Caja de fuentes**: `adm["fuentes"]`, `adm["ajustes"]`, `adm["importados"]` y `adm["ralenti"]` ya no viven en la caja
+  admin: van en `cajas.comb_base`, cifrada (gzip) con la clave fija `adm["comb_carga"]["kb"]`. La app y los scripts las
+  pasan a `adm` en memoria al abrir y las separan al guardar. Si `comb_base` no existe (lo publicado antes de este cambio),
+  se leen de `adm` como siempre; la primera publicación con `LYSI_ADMIN` o desde la app las pasa a la caja propia.
+- **La llave** (`llave-carga-combustible.txt`, `LYSI-COMBUSTIBLE-CARGA:` + base64 de `{v, kb, mc}`): `kb` + la maestra vigente
+  de Combustible. Con `LYSI_LLAVE_COMB=<ruta>`, `cargar_ralenti.py`, `cargar_mes.py` y `regenerar.py` abren las fuentes,
+  arman y re-cifran Combustible con **la misma maestra**; no tocan `admin`, `accesos`, `acciones` ni los otros informes.
+  No puede cambiar mails, contraseñas ni decisiones de Administración (sí las fuentes: semanas, seguimientos, meses).
+  Se baja desde Administración → «Publicá» → «Bajar la llave de carga de Combustible», o con
+  `LYSI_ADMIN=… python3 regenerar.py --publicar --llave-salida <ruta>`. Vive en la PC de Ivo:
+  `Escritorio\LYSI\COMBUSTIBLE\llave-carga-combustible.txt`. Nunca al repositorio.
+- **Rotación**: la maestra de Combustible (y `kb`) ya **no rota en cada publicación**: rota solo cuando cambia la contraseña
+  del Informe de combustible o cuando se quita un mail con acceso a Combustible (`rotaComb` en la app, `carga.debe_rotar`
+  en Python), que es lo que hace falta para dar de baja a alguien. Entonces la llave vieja deja de servir (el script lo
+  dice) y hay que bajar la nueva. Mantenimiento sigue rotando en cada publicación; Velocidades, solo con su contraseña.
+- Primera vez después de este cambio: `LYSI_ADMIN=… python3 regenerar.py` (control), después `--publicar --llave-salida <ruta>`,
+  commit y push de `datos.json`, y guardar la llave en la carpeta de Ivo.
+
 ## Informe de combustible: criterios de pantalla
 
 - **Ralentí** (`R["ralenti_u"]`, `R["ralenti"]`): todo el Resumen de My Scania del mes calendario, también unidades sin cargas de tarjeta. L/h = litros / horas de ralentí (no la columna L/h del Resumen). Ya está dentro del consumo del motor: no se suma. Telemetría parcial (criterio Regla 20) fuera de los totales y del ranking; menos de `RALENTI_MIN_MOTOR_L` (500 L) de motor fuera del ranking; AE162MR / AE162MN sin puesto, con una fila del par. Toma de fuerza no se muestra. Referencia: octubre 2026 = 5 685 L, 3,5 %, 2 566 h, 2,22 L/h; septiembre 6 087 L (sin AG812TK, parcial).
@@ -277,7 +304,9 @@ En «Consumo por unidad vs ideal» de cada mes hay una columna Acciones y en la 
 
 - GitHub Pages sirve solo texto cifrado: `datos.json` y `originales.json` van con AES-256-CTR + HMAC-SHA256 (`motor/portal.py`). Cada caja guarda sus iteraciones en `n`; `n = 0` significa que la caja está cifrada con una **clave maestra** (64 bytes al azar), no con una contraseña.
 - **Accesos por mail** (`datos.json` v3): cada reporte se cifra con su clave maestra, y en `datos["accesos"][reporte]` esa clave va envuelta, por cada mail habilitado, con PBKDF2(600 000) de `mail + "\n" + contraseña del reporte`. El id de cada acceso es un hash del mail (no queda el mail legible). El mail es parte de la llave, no un chequeo: sin mail + contraseña válidos no hay forma de descifrar nada. Los mails y permisos viven en la caja admin (`adm["usuarios"] = {mail: ["combustible","gastos"]}`, `adm["maestras"]`). Se administran desde «Quién puede entrar» en la app.
-- **La maestra rota en cada publicación** (app y scripts): quien tuvo la anterior no abre lo nuevo. Como la contraseña del reporte es compartida, **dar de baja a alguien = quitar su mail y cambiar la contraseña del reporte** en la misma publicación. Los accesos se re-envuelven todos en cada publicación; `cargar_gastos.py` re-cifra `originales.json` con la maestra nueva y la app lo hace también (sube los dos archivos).
+- **La maestra rota en cada publicación** (app y scripts): quien tuvo la anterior no abre lo nuevo. Excepciones: Velocidades
+  rota solo cuando cambia su contraseña, y Combustible cuando cambia su contraseña o se quita un mail con acceso (así sus
+  llaves de carga siguen sirviendo entre bajas). Como la contraseña del reporte es compartida, **dar de baja a alguien = quitar su mail y cambiar la contraseña del reporte** en la misma publicación. Los accesos se re-envuelven todos en cada publicación; `cargar_gastos.py` re-cifra `originales.json` con la maestra nueva y la app lo hace también (sube los dos archivos).
 - Sin mails habilitados (`adm` sin `usuarios`) todo sigue en modo antiguo: solo contraseña, `v = 2`. Es el estado de lo publicado hasta octubre 2026 y la app lo abre igual.
 - **La fuerza de las contraseñas sigue siendo la seguridad del sitio**: el archivo cifrado es público y se ataca sin límite de intentos. Política única en `P.fuerza` (Python) y `fuerza` (JavaScript): mínimo 14 caracteres, sin palabras previsibles ni años, estimación de entropía. La app no publica con una contraseña que no cumpla; «Generar» arma una frase de 6 palabras (`P.frase()` en consola). Los scripts avisan si la de administración es débil; una `LYSI_GASTOS` nueva débil se rechaza.
 - Sesión en el navegador: los campos se vacían al entrar; al cerrar un reporte o Administración se borra todo lo descifrado de memoria; cierre automático a los 15 minutos sin actividad (también al volver de una pestaña en segundo plano). Los campos llevan `autocomplete="one-time-code"` y las marcas de los gestores de contraseñas para que no ofrezcan guardarla.

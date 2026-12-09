@@ -306,7 +306,7 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
  var vista=r.vista;vista.conexion={o:con.o,r:con.r,t:con.t,kc:v.kc,kd:v.kd};vista.generado=generado;vista.modelos=v.modelos||{};
  var desc={v:1,conexion:{o:con.o,r:con.r,t:con.t,kd:v.kd},modelos:v.modelos||{},generado:generado},VS=null;
  cifrar(r.base,b64(v.kb),true).then(function(cb){return velSellar(cv,JSON.stringify(vista),JSON.stringify(desc)).then(function(vs){VS=vs;VS.cajas.vel_base=cb;});})
-  .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(JSON.stringify(ADM),ADM.claves.admin);})
+  .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(admTexto(),ADM.claves.admin);})
   .then(function(c2){var nuevo={},k;for(k in LYSI)nuevo[k]=LYSI[k];nuevo.v=3;nuevo.cajas={};for(k in (LYSI.cajas||{}))nuevo.cajas[k]=LYSI.cajas[k];for(k in VS.cajas)nuevo.cajas[k]=VS.cajas[k];
     nuevo.accesos={};for(k in (LYSI.accesos||{}))nuevo.accesos[k]=LYSI.accesos[k];nuevo.accesos.velocidades=VS.accesos.velocidades;nuevo.accesos.vel_descargos=VS.accesos.vel_descargos;
     nuevo.admin=c2;nuevo.info={};for(k in (LYSI.info||{}))nuevo.info[k]=LYSI.info[k];nuevo.info.velocidades={semanas:r.semanas,ultima:r.semanas[r.semanas.length-1],generado:generado,eventos:r.eventos};

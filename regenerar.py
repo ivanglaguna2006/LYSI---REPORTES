@@ -7,7 +7,8 @@ se arman de nuevo con el código actual.
   python3 regenerar.py            -> calcula y muestra el control. NO publica.
   python3 regenerar.py --publicar -> además reescribe datos.json (solo Combustible; Resultados y administración no se tocan).
 
-La contraseña de administración se lee de la variable de entorno LYSI_ADMIN (nunca se escribe en el repositorio).
+LYSI_ADMIN (contraseña de administración) o LYSI_LLAVE_COMB (llave de carga), siempre como variable de entorno.
+La primera publicación después de la llave de carga tiene que ser con LYSI_ADMIN: pasa las fuentes a su caja propia.
 Después de --publicar hay que hacer commit y push de datos.json para que el sitio se actualice."""
 import os
 import sys
@@ -17,7 +18,7 @@ import shutil
 import tempfile
 import datetime
 
-from motor import portal as P, armado, ralenti as RA
+from motor import portal as P, armado, ralenti as RA, carga as CG
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -54,16 +55,11 @@ def info_ralenti(info, r):
 
 def main():
     publicar = "--publicar" in sys.argv
-    clave = os.environ.get("LYSI_ADMIN")
-    if not clave:
-        sys.exit("Falta la contraseña de administración en la variable de entorno LYSI_ADMIN.")
-    P.avisar("de administración", clave)
+    llave_salida = CG.opcion_llave_salida(sys.argv)
     ruta = os.path.join(AQUI, "datos.json")
     datos = json.load(open(ruta, encoding="utf-8"))
-    try:
-        adm = json.loads(P.descifrar(datos["admin"], clave))
-    except ValueError:
-        sys.exit("La contraseña de administración no corresponde a este datos.json.")
+    ctx = CG.abrir(datos, P)
+    adm = ctx["base"]
     r = armar(adm)
 
     print("CONTROL")
@@ -89,8 +85,7 @@ def main():
         return
     nuevo = dict(datos)
     nuevo["cajas"] = dict(datos.get("cajas", {}))
-    P.sellar(nuevo, adm, "combustible", r["html"])
-    nuevo["admin"] = P.cifrar(json.dumps(adm, ensure_ascii=False), clave)
+    CG.publicar(nuevo, datos, ctx, r["html"], P, llave_salida)
     nuevo["info"] = dict(antes)
     nuevo["info"].update({"meses": ahora, "ids": [m["id"] for m in r["meses"] if not m.get("importado")],
                           "generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M"),

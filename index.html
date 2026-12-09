@@ -603,7 +603,8 @@ table.vd-tab td.vel-c select{max-width:120px}
 <p class="nota" id="pub-nota"></p>
 <div class="claves"><div class="cl"><label for="cl-comb">Contraseña del Informe de combustible</label><div class="clc"><input type="text" id="cl-comb" autocomplete="off" spellcheck="false"><button type="button" class="btn gen" data-gen="cl-comb" title="Generar una frase al azar">Generar</button></div><small class="fz" id="fz-cl-comb" role="status"></small></div><div class="cl"><label for="cl-gas">Contraseña del Informe de mantenimiento</label><div class="clc"><input type="text" id="cl-gas" autocomplete="off" spellcheck="false"><button type="button" class="btn gen" data-gen="cl-gas" title="Generar una frase al azar">Generar</button></div><small class="fz" id="fz-cl-gas" role="status"></small></div><div class="cl"><label for="cl-vel">Contraseña del Informe de velocidades</label><div class="clc"><input type="text" id="cl-vel" autocomplete="off" spellcheck="false"><button type="button" class="btn gen" data-gen="cl-vel" title="Generar una frase al azar">Generar</button></div><small class="fz" id="fz-cl-vel" role="status"></small></div><div class="cl"><label for="cl-adm">Contraseña de administración</label><div class="clc"><input type="text" id="cl-adm" autocomplete="off" spellcheck="false"><button type="button" class="btn gen" data-gen="cl-adm" title="Generar una frase al azar">Generar</button></div><small class="fz" id="fz-cl-adm" role="status"></small></div></div>
 <p class="nota">Las contraseñas son la única protección del sitio: el archivo publicado está cifrado, pero es público y se puede atacar sin límite de intentos. Lo seguro es una frase de 5 o 6 palabras al azar («Generar» arma una). No se publica con contraseñas cortas o previsibles, y cada cambio de contraseña vuelve a cifrar todo con la nueva.</p>
-<div class="fila"><button type="button" class="btn pri" id="publicar" disabled>Publicar</button><button type="button" class="btn" id="copia" disabled>Guardar una copia en archivo</button></div>
+<div class="fila"><button type="button" class="btn pri" id="publicar" disabled>Publicar</button><button type="button" class="btn" id="copia" disabled>Guardar una copia en archivo</button><button type="button" class="btn" id="comb-llave" disabled>Bajar la llave de carga de Combustible</button></div>
+<p class="nota">La llave de carga es lo que usa Claude para sumar la semana de ralentí o un mes sin la contraseña de administración (tarea programada). Solo sirve para Combustible: no abre Administración ni los otros informes, ni cambia quién entra. Deja de servir cuando cambia la contraseña del Informe de combustible o se quita un mail con acceso a Combustible; entonces se baja la nueva.</p>
 <div id="pub-estado" role="status"></div></section>
 <section><h2>Dónde se publica</h2>
 <p class="nota" id="gh-nota"></p>
@@ -1347,10 +1348,26 @@ document.addEventListener("keydown",function(ev){var z=$("zoom");
 
 // ───────────── Administración ─────────────
 var ADM=null,RES=null,SUCIO=false,MES=null,PYO=null,GAS=[];
-function sucio(v){SUCIO=v;$("sucio").hidden=!v;}
+function sucio(v){SUCIO=v;$("sucio").hidden=!v;if(ADM)pintarLlaveComb();}
 window.addEventListener("beforeunload",function(ev){if(SUCIO){ev.preventDefault();ev.returnValue="";}});
 puerta($("pw-admin"),$("btn-admin"),$("msj-admin"),function(pw){
- return abrir(LYSI.admin,pw).then(function(txt){ADM=JSON.parse(txt);ADM.fuentes=ADM.fuentes||{};ADM.ajustes=ADM.ajustes||{};ADM.importados=ADM.importados||{};ADM.claves=ADM.claves||{};ADM.claves.admin=pw;abrirAdm();});});
+ return abrir(LYSI.admin,pw).then(function(txt){ADM=JSON.parse(txt);return abrirBaseComb();}).then(function(){ADM.fuentes=ADM.fuentes||{};ADM.ajustes=ADM.ajustes||{};ADM.importados=ADM.importados||{};ADM.claves=ADM.claves||{};ADM.claves.admin=pw;CC_PUB=ADM.claves.combustible;abrirAdm();});});
+// Fuentes de Combustible (archivos de cada mes, decisiones, importados y ralentí semanal): viven en la caja «comb_base»,
+// cifrada con ADM.comb_carga.kb, y no en la de administración. Así la llave de carga (kb + maestra de Combustible) alcanza
+// para sumar una semana o un mes sin la contraseña de administración (motor/carga.py hace lo mismo en Python).
+var BASE_COMB=["fuentes","ajustes","importados","ralenti"],CC_PUB=null; // CC_PUB: contraseña de Combustible de lo publicado
+function abrirBaseComb(){var c=LYSI.cajas&&LYSI.cajas.comb_base;if(!c)return Promise.resolve();var kb=ADM.comb_carga&&ADM.comb_carga.kb;
+ if(!kb)return Promise.reject(new Error("hay una caja de fuentes de Combustible pero administración no tiene su clave"));
+ return abrir(c,b64(kb)).then(function(t){var b=JSON.parse(t);BASE_COMB.forEach(function(k){if(b[k]!=null)ADM[k]=b[k];});});}
+// lo que se guarda en la caja de administración: todo menos las fuentes de Combustible
+function admTexto(){var o={},k;for(k in ADM)if(BASE_COMB.indexOf(k)<0)o[k]=ADM[k];return JSON.stringify(o);}
+function baseTexto(){var o={v:1};BASE_COMB.forEach(function(k){var v=ADM[k];if(v&&(typeof v!=="object"||Object.keys(v).length))o[k]=v;});return JSON.stringify(o);}
+function combLlave(){var kb=ADM&&ADM.comb_carga&&ADM.comb_carga.kb,m=ADM&&ADM.maestras&&ADM.maestras.combustible;if(!kb||!m||!conMails()||!(LYSI.cajas&&LYSI.cajas.comb_base))return null;
+ return"LYSI-COMBUSTIBLE-CARGA:"+btoa(JSON.stringify({v:1,kb:kb,mc:m}))+"\n";}
+function bajarLlaveComb(){var t=combLlave(),el=$("pub-estado");if(!t)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download="llave-carga-combustible.txt";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+ estado(el,"Llave bajada a Descargas como llave-carga-combustible.txt. Guardala en Escritorio\\LYSI\\COMBUSTIBLE: de ahí la toman la carga de ralentí de los lunes y la del mes.","ok");}
+function pintarLlaveComb(){var b=$("comb-llave");if(b)b.disabled=SUCIO||!combLlave();}
+$("comb-llave").addEventListener("click",bajarLlaveComb);
 var CL_IDS=["cl-comb","cl-gas","cl-vel","cl-adm"];
 function pintarFz(id){(id?[id]:CL_IDS).forEach(function(k){var v=$(k).value.trim(),e=$("fz-"+k);if(!v){e.textContent="";e.className="fz";return;}var f=fuerza(v);e.textContent=(f.nivel==="debil"?"Débil: ":f.nivel==="aceptable"?"Aceptable. ":"")+f.motivo;e.className="fz "+f.nivel;});}
 CL_IDS.forEach(function(k){$(k).addEventListener("input",function(){pintarFz(k);});});
@@ -1517,6 +1534,13 @@ $("copia").addEventListener("click",function(){var el=$("pub-estado");if(!LYSI.c
 var NUEVAS={};
 function maestraActual(id){return (ADM.maestras&&ADM.maestras[id])?b64(ADM.maestras[id]):null;}
 function maestraNueva(id){if(!NUEVAS[id])NUEVAS[id]=a64(azar(64));return b64(NUEVAS[id]);}
+// Combustible no rota en cada publicación: solo si cambia su contraseña o se quita un mail con acceso (lo que hace falta
+// para dar de baja a alguien). Así la llave de carga sigue sirviendo entre bajas. Devuelve true si rota.
+function rotaComb(cc){var m=maestraActual("combustible"),c=LYSI.cajas&&LYSI.cajas.combustible;
+ if(!conMails()||!m||!c||c.n!==0||cc!==CC_PUB)return true;
+ var antes=Object.keys((LYSI.accesos&&LYSI.accesos.combustible)||{}),u=ADM.usuarios,ahora={};
+ Object.keys(u).forEach(function(x){if((u[x]||[]).indexOf("combustible")>=0)ahora[idMail(x)]=1;});
+ return antes.some(function(i){return !ahora[i];});}
 function fijarMaestras(){ADM.maestras=ADM.maestras||{};Object.keys(NUEVAS).forEach(function(id){ADM.maestras[id]=NUEVAS[id];});}
 function conMails(){return !!(ADM.usuarios&&Object.keys(ADM.usuarios).length);}
 // llave con la que se cifra AHORA el reporte: la maestra nueva (modo mails) o la contraseña nueva (modo antiguo)
@@ -1559,12 +1583,13 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
   if(conMails()){var u=ADM.usuarios,ok1=Object.keys(u).some(function(m){return u[m].indexOf("combustible")>=0;}),ok2=!hayG||Object.keys(u).some(function(m){return u[m].indexOf("gastos")>=0;});
    var ok3=!hayV||Object.keys(u).some(function(m){return u[m].indexOf("velocidades_control")>=0;});
    if(!ok1||!ok2||!ok3){estado(el,"Hay mails habilitados pero ninguno puede entrar al "+(!ok1?"Informe de combustible":!ok2?"Informe de mantenimiento":"Informe de velocidades (control)")+": agregá al menos uno o quitá todos para volver al acceso solo con contraseña.","err");$("publicar").disabled=false;return;}}
-  NUEVAS={};if(!conMails()){delete ADM.usuarios;}
+  var ROTA_C=rotaComb(cc);NUEVAS={};if(!conMails()){delete ADM.usuarios;}else if(!ROTA_C)NUEVAS.combustible=ADM.maestras.combustible;
+  ADM.comb_carga=ADM.comb_carga||{};if(ROTA_C||!ADM.comb_carga.kb)ADM.comb_carga.kb=a64(azar(64));var CBASE=null;
   var ORIG=null,CACC=null;
   originalesNuevos(cg).then(function(o){ORIG=o;return cajaGastos(cg);}).then(function(cgx){ADM.claves.combustible=cc;ADM.claves.admin=ca;if(hayG)ADM.claves.gastos=cg;
    return cifrar(RES.html,llaveDe("combustible",cc)).then(function(c1){return (ADM.acciones?cifrar(JSON.stringify(ADM.acciones),llaveDe("combustible",cc)):Promise.resolve(null)).then(function(cx){CACC=cx;return c1;});}).then(function(c1){
-    var acc={},VS=null;return (conMails()?accesos("combustible",cc).then(function(a){acc.combustible=a;return hayG&&cgx?accesos("gastos",cg).then(function(b){acc.gastos=b;}):null;}):Promise.resolve()).then(function(){return hayV?velSellar(cv):null;}).then(function(vs){VS=vs;if(vs){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=vs.maestras.velocidades;ADM.maestras.vel_descargos=vs.maestras.vel_descargos;acc.velocidades=vs.accesos.velocidades;acc.vel_descargos=vs.accesos.vel_descargos;}if(conMails())fijarMaestras();else delete ADM.maestras;return cifrar(JSON.stringify(ADM),ca);}).then(function(c2){
-    var cajas={},k;for(k in (LYSI.cajas||{}))cajas[k]=LYSI.cajas[k];cajas.combustible=c1;if(cgx)cajas.gastos=cgx;if(CACC)cajas.acciones=CACC;else delete cajas.acciones;if(VS){cajas.velocidades=VS.cajas.velocidades;cajas.vel_descargos=VS.cajas.vel_descargos;}
+    var acc={},VS=null;return (conMails()?accesos("combustible",cc).then(function(a){acc.combustible=a;return hayG&&cgx?accesos("gastos",cg).then(function(b){acc.gastos=b;}):null;}):Promise.resolve()).then(function(){return hayV?velSellar(cv):null;}).then(function(vs){VS=vs;if(vs){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=vs.maestras.velocidades;ADM.maestras.vel_descargos=vs.maestras.vel_descargos;acc.velocidades=vs.accesos.velocidades;acc.vel_descargos=vs.accesos.vel_descargos;}if(conMails())fijarMaestras();else delete ADM.maestras;return cifrar(baseTexto(),b64(ADM.comb_carga.kb),true);}).then(function(cb){CBASE=cb;return cifrar(admTexto(),ca);}).then(function(c2){
+    var cajas={},k;for(k in (LYSI.cajas||{}))cajas[k]=LYSI.cajas[k];cajas.combustible=c1;cajas.comb_base=CBASE;if(cgx)cajas.gastos=cgx;if(CACC)cajas.acciones=CACC;else delete cajas.acciones;if(VS){cajas.velocidades=VS.cajas.velocidades;cajas.vel_descargos=VS.cajas.vel_descargos;}
     var nuevo={v:conMails()?3:2,iter:ITER_APP,pyodide:LYSI.pyodide,cajas:cajas,admin:c2,info:{meses:RES.meses.map(function(m){return m.nombre;}),ids:RES.meses.filter(function(m){return !m.importado;}).map(function(m){return m.id;}),generado:RES.generado,reglas:RES.reglas}};
     if(hayV&&LYSI.info&&LYSI.info.velocidades)nuevo.info.velocidades=LYSI.info.velocidades;
     var rids=(RES.ralenti&&RES.ralenti.ids)||[];if(rids.length)nuevo.info.ralenti={semanas:rids,ultima:rids[rids.length-1],generado:RES.generado};
@@ -1573,7 +1598,7 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
      if(quedan.length)nuevo.info.gastos_orig=quedan;else delete nuevo.info.gastos_orig;if(!Object.keys(ORIG).length)ORIG=null;
      AVISO=" Aviso: los Excel originales del Informe de mantenimiento ("+sin.join(", ")+") no se pudieron abrir con la contraseña guardada y quedaron fuera; para volver a ofrecerlos hay que cargarlos de nuevo con cargar_gastos.py.";}
     if(conMails())nuevo.accesos=acc;if(LYSI.remoto)nuevo.remoto=LYSI.remoto;var g=gh();
-    function hecho(txt){LYSI=nuevo;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);pintarVelAdm();$("publicar").disabled=false;$("copia").disabled=false;estado(el,txt+(VS&&VS.rota?" Cambió la contraseña del Informe de velocidades: bajá la llave de carga nueva (sección Informe de velocidades).":""));}
+    function hecho(txt){LYSI=nuevo;CC_PUB=cc;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);pintarVelAdm();$("publicar").disabled=false;$("copia").disabled=false;pintarLlaveComb();estado(el,txt+(VS&&VS.rota?" Cambió la contraseña del Informe de velocidades: bajá la llave de carga nueva (sección Informe de velocidades).":"")+(ROTA_C&&conMails()?" Cambió la llave de Combustible: bajá la llave de carga nueva (botón de arriba).":""));}
     if(g){estado(el,"Subiendo al sitio…");return subirGitHub(g,nuevo,ORIG).then(function(){hecho("Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+AVISO);});}
     return guardarArchivo(archivoCompleto(nuevo)).then(function(como){
      hecho((como==="guardado"?"Publicado y guardado.":"Publicado. El archivo nuevo quedó en Descargas como LYSI_Reportes.html.")+" Reemplazá con ese archivo el que abren todos; el anterior queda desactualizado."+AVISO);});});});})
@@ -1831,7 +1856,7 @@ function publicarVel(){var el=$("vel-estado"),r=VELA.res,cv=$("cl-vel").value.tr
  var vista=r.vista;vista.conexion={o:con.o,r:con.r,t:con.t,kc:v.kc,kd:v.kd};vista.generado=generado;vista.modelos=v.modelos||{};
  var desc={v:1,conexion:{o:con.o,r:con.r,t:con.t,kd:v.kd},modelos:v.modelos||{},generado:generado},VS=null;
  cifrar(r.base,b64(v.kb),true).then(function(cb){return velSellar(cv,JSON.stringify(vista),JSON.stringify(desc)).then(function(vs){VS=vs;VS.cajas.vel_base=cb;});})
-  .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(JSON.stringify(ADM),ADM.claves.admin);})
+  .then(function(){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=VS.maestras.velocidades;ADM.maestras.vel_descargos=VS.maestras.vel_descargos;return cifrar(admTexto(),ADM.claves.admin);})
   .then(function(c2){var nuevo={},k;for(k in LYSI)nuevo[k]=LYSI[k];nuevo.v=3;nuevo.cajas={};for(k in (LYSI.cajas||{}))nuevo.cajas[k]=LYSI.cajas[k];for(k in VS.cajas)nuevo.cajas[k]=VS.cajas[k];
     nuevo.accesos={};for(k in (LYSI.accesos||{}))nuevo.accesos[k]=LYSI.accesos[k];nuevo.accesos.velocidades=VS.accesos.velocidades;nuevo.accesos.vel_descargos=VS.accesos.vel_descargos;
     nuevo.admin=c2;nuevo.info={};for(k in (LYSI.info||{}))nuevo.info[k]=LYSI.info[k];nuevo.info.velocidades={semanas:r.semanas,ultima:r.semanas[r.semanas.length-1],generado:generado,eventos:r.eventos};

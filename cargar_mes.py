@@ -4,19 +4,18 @@
   python3 cargar_mes.py 2026-10 <carpeta_con_los_archivos>            -> calcula y muestra el control. NO publica.
   python3 cargar_mes.py 2026-10 <carpeta_con_los_archivos> --publicar -> además reescribe datos.json.
 
-La contraseña de administración se lee de la variable de entorno LYSI_ADMIN (nunca se escribe en el repositorio).
+Se abre con LYSI_LLAVE_COMB (ruta de la llave de carga, para la tarea programada) o con LYSI_ADMIN (contraseña de
+administración; con --llave-salida <ruta> guarda la llave vigente). Ninguna de las dos se escribe en el repositorio.
 Los archivos se reconocen por el nombre: ReporteConsumos, KmRecorridos/Filarus, Informe de combustible, Resumen.
 Después de --publicar hay que hacer commit y push de datos.json para que el sitio se actualice."""
 import os
 import sys
 import json
 import base64
-import shutil
-import tempfile
 import datetime
 
-from motor import portal as P, armado, ralenti as RA
-from regenerar import info_ralenti
+from motor import portal as P, carga as CG
+from regenerar import armar, info_ralenti
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 TIPOS = ["cargas", "filarus", "malla", "resumen"]
@@ -36,21 +35,17 @@ def clasificar(nombre):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    argv = sys.argv[1:]
+    args = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] != "--llave-salida")]
     publicar = "--publicar" in sys.argv
     if len(args) != 2 or len(args[0]) != 7 or args[0][4] != "-":
         sys.exit(__doc__)
     mes, carpeta = args
-    clave = os.environ.get("LYSI_ADMIN")
-    if not clave:
-        sys.exit("Falta la contraseña de administración en la variable de entorno LYSI_ADMIN.")
-    P.avisar("de administración", clave)
+    llave_salida = CG.opcion_llave_salida(sys.argv)
     ruta = os.path.join(AQUI, "datos.json")
     datos = json.load(open(ruta, encoding="utf-8"))
-    try:
-        adm = json.loads(P.descifrar(datos["admin"], clave))
-    except ValueError:
-        sys.exit("La contraseña de administración no corresponde a este datos.json.")
+    ctx = CG.abrir(datos, P)
+    adm = ctx["base"]
     adm.setdefault("fuentes", {}); adm.setdefault("ajustes", {})
 
     nuevos, sin = {}, []
@@ -71,23 +66,7 @@ def main():
         sys.exit("No hay archivos para cargar.")
     adm["fuentes"].setdefault(mes, {}).update(nuevos)
 
-    tmp = tempfile.mkdtemp(prefix="lysi_")
-    try:
-        for mid, fs in adm["fuentes"].items():
-            d = os.path.join(tmp, mid)
-            os.makedirs(d)
-            for t, x in fs.items():
-                open(os.path.join(d, t + ".xlsx"), "wb").write(base64.b64decode(x["b"]))
-            if adm["ajustes"].get(mid):
-                json.dump(adm["ajustes"][mid], open(os.path.join(d, "ajustes.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        for mid, imp in (adm.get("importados") or {}).items():
-            d = os.path.join(tmp, mid)
-            os.makedirs(d, exist_ok=True)
-            json.dump(imp, open(os.path.join(d, "importado.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        RA.volcar(adm, tmp)
-        r = json.loads(armado.procesar(tmp))
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    r = armar(adm)
 
     print("\nCONTROL")
     for e in r["errores"]:
@@ -114,8 +93,7 @@ def main():
         return
     nuevo = dict(datos)
     nuevo["cajas"] = dict(datos.get("cajas", {}))
-    P.sellar(nuevo, adm, "combustible", r["html"])
-    nuevo["admin"] = P.cifrar(json.dumps(adm, ensure_ascii=False), clave)
+    CG.publicar(nuevo, datos, ctx, r["html"], P, llave_salida)
     nuevo["info"] = {"meses": [m["nombre"] for m in r["meses"]], "ids": [m["id"] for m in r["meses"] if not m.get("importado")],
                      "generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M"),
                      "reglas": r["reglas"]}
