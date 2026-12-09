@@ -571,9 +571,318 @@ def control_mensual(wb):
     return None
 
 
+
+# ───────────── Proveedores y Scania por camión (pedido de Ivo, 09/12/2026) ─────────────
+# Dos pestañas más del Informe de mantenimiento, armadas con el detalle de cada OS del reporte mensual
+# (bloques «PROVEEDOR — n OS — $…» con la columna RUBRO) y con la tabla «MANTENIMIENTO SCANIA POR UNIDAD» de
+# cada mes (contrato por km). El modelo y el año de cada camión salen del Excel de flota (columnas Patente y
+# MODELO), que se sube junto a los otros dos; sin ese Excel los camiones quedan «Sin dato».
+RUBROS = [("MANTENIMIENTO", "Mantenimiento general"), ("SCANIA OS", "OS unidades Scania"), ("CONTRATO", "Contrato Scania (km)"),
+          ("GOMERÍA", "Gomería"), ("RESIDUOS", "Residuos")]
+PROV_CONTRATO = "Scania Argentina S.A.U"
+SIN_MODELO = "Sin dato"
+_TIPEOS = {"MAS LED (Repuestos automotor)}": "MAS LED (Repuestos automotor)"}
+
+
+def _pat(p):
+    return re.sub(r"[^A-Z0-9/]", "", str(p or "").upper())
+
+
+def _interno(x):
+    """'T 020 (=TR 20)' -> 'T 020'; 201 -> 'TR 201'; ' T 043' -> 'T 043'."""
+    if isinstance(x, (int, float)) and not isinstance(x, bool):
+        return "TR %03d" % int(x)
+    t = str(x or "").split(" (")[0].strip().upper()
+    m = re.match(r"^(TR|T|TK|C|TL)\s*0*(\d+)$", t)
+    return f"{m.group(1)} {int(m.group(2)):03d}" if m else t
+
+
+def _norm(t):
+    t = str(t or "").strip().lower()
+    for a, b in (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u")):
+        t = t.replace(a, b)
+    return t
+
+
+def _pesos(v):
+    return ("-" if v < 0 else "") + "$ " + _num(v, 0, True)
+
+
+def es_flota(wb):
+    return _cab_flota(wb) is not None
+
+
+def _cab_flota(wb):
+    for ws in wb.worksheets:
+        for r, fila in enumerate(ws.iter_rows(min_row=1, max_row=8, values_only=True), 1):
+            n = [_norm(v) for v in fila]
+            if "patente" in n and any(x.startswith("modelo") for x in n):
+                return ws, r, n
+    return None
+
+
+def modelos_flota(wb):
+    """{'pat': {patente: dato}, 'int': {interno: dato}} con dato = {modelo, anio, obs}. Solo camiones Scania."""
+    out = {"pat": {}, "int": {}}
+    c = _cab_flota(wb)
+    if not c:
+        return out
+    ws, r0, n = c
+    col = lambda nombre: next((i for i, x in enumerate(n) if x.startswith(nombre)), None)
+    ip, im, ii, ima, ipo, ia = col("patente"), col("modelo"), col("interno"), col("marca"), col("potencia"), col("ano") if col("ano") is not None else col("año")
+    for fila in ws.iter_rows(min_row=r0 + 1, values_only=True):
+        g = lambda i: fila[i] if i is not None and i < len(fila) else None
+        marca, pat = str(g(ima) or ""), _pat(g(ip))
+        if not pat or (ima is not None and "SCANIA" not in marca.upper()):
+            continue
+        mod, pot = str(g(im) or "").strip(), str(g(ipo) or "").strip()
+        mp = re.search(r"P-?\s?(\d{3})", pot)
+        mp = f"P{mp.group(1)} A6X2" if mp else None
+        obs = ""
+        if mod and not mod.upper().startswith(("P", "R", "G", "S")) and mp:
+            obs = f"En el Excel de flota MODELO dice «{mod}»; se tomó la potencia ({pot})."
+            mod = mp
+        elif mp and "360" not in mod and mp.replace(" ", "") != mod.upper().replace(" ", ""):
+            obs = f"En el Excel de flota MODELO dice {mod} y Potencia dice {pot}: confirmar."
+        if not mod:
+            continue
+        anio = g(ia)
+        dato = {"modelo": "Scania " + mod.upper().replace("  ", " "), "anio": int(anio) if isinstance(anio, (int, float)) else (str(anio or "").strip() or None), "obs": obs}
+        out["pat"][pat] = dato
+        if g(ii) not in (None, ""):
+            out["int"].setdefault(_interno(g(ii)), dato)
+    return out
+
+
+def _datos_mensual(wb):
+    """Lee del reporte mensual: cada OS (con su rubro) y el contrato Scania de cada unidad por mes."""
+    os_, contrato, meses = [], [], []
+    for h in wb.sheetnames:
+        if not es_mes(h):
+            continue
+        p = re.split(r"[^a-záéíóúñ]+", h.strip().lower())[0]
+        mi = next(i for i, m in enumerate(MESES) if m.startswith(p))
+        meses.append((mi, h))
+        ws = wb[h]
+        prov, cols, en_sc, cab_sc = None, None, False, None
+        for fila in ws.iter_rows(values_only=True):
+            a = fila[0] if fila else None
+            if isinstance(a, str) and a.startswith("MANTENIMIENTO SCANIA POR UNIDAD"):
+                en_sc, cab_sc = True, None
+                continue
+            if en_sc:
+                if cab_sc is None:
+                    if isinstance(a, str) and _norm(a) == "patente":
+                        cab_sc = [_norm(v) for v in fila]
+                    continue
+                if isinstance(a, str) and _norm(a) == "total":
+                    en_sc = False
+                    continue
+                if all(v is None for v in fila):
+                    en_sc = False
+                    continue
+                d = dict(zip(cab_sc, fila))
+                if d.get("equipo"):
+                    contrato.append({"mes": mi, "pat": _pat(d.get("patente")), "eq": str(d.get("equipo")).strip(),
+                                     "flota": d.get("flota") or "", "km": d.get("km facturados") or 0,
+                                     "c": d.get("contrato") if isinstance(d.get("contrato"), (int, float)) else None})
+                continue
+            if isinstance(a, str) and " — " in a and re.search(r" — \d+ OS — ", a):
+                prov, cols = a.split(" — ")[0].strip(), None
+                continue
+            if prov and cols is None and isinstance(a, str) and _norm(a) == "fecha":
+                cols = {_norm(v): i for i, v in enumerate(fila) if v is not None}
+                continue
+            if prov and cols and isinstance(a, (datetime.date, datetime.datetime, str)) and fila[cols.get("os", 1)] not in (None, ""):
+                g = lambda k: fila[cols[k]] if k in cols and cols[k] < len(fila) else None
+                rub = str(g("rubro") or "").strip().upper()
+                if not rub or (isinstance(a, str) and not re.match(r"^\d", a)):
+                    continue
+                f = a
+                if isinstance(a, str):
+                    try:
+                        f = datetime.datetime.strptime(a.strip(), "%d/%m/%Y")
+                    except ValueError:
+                        f = None
+                tot = g("total")
+                os_.append({"mes": mi, "prov": _TIPEOS.get(prov, prov), "fecha": f, "os": str(g("os")).strip(), "equipo": str(g("equipo") or "").strip(),
+                            "trabajo": str(g("trabajo pedido") or g("trabajo") or "").strip(),
+                            "detalle": str(g("detalle del material / obs. del proveedor") or "").strip(),
+                            "total": tot if isinstance(tot, (int, float)) else 0, "estado": str(g("estado") or ""), "rubro": rub})
+    meses.sort()
+    return os_, contrato, meses
+
+
+def _tabla(cab, filas, tot=None, der=None):
+    der = der if der is not None else set(range(1, len(cab)))
+    h = '<div class="tw"><table><thead><tr>' + "".join(f'<th{" class=r" if i in der else ""}>{e(c)}</th>' for i, c in enumerate(cab)) + "</tr></thead><tbody>"
+    for f in filas:
+        h += "<tr>" + "".join(f'<td{" class=r" if i in der else ""}>{c}</td>' for i, c in enumerate(f)) + "</tr>"
+    if tot:
+        h += '<tr class="gtot">' + "".join(f'<td{" class=r" if i in der else ""}><b>{c}</b></td>' for i, c in enumerate(tot)) + "</tr>"
+    return h + "</tbody></table></div>"
+
+
+def _kpis(xs):
+    return '<div class="kpis gk">' + "".join(f'<div class="kpi"><div class="kl">{e(a)}</div><div class="kv">{e(b)}</div>{"<div class=kn>" + e(c) + "</div>" if c else ""}</div>' for a, b, c in xs) + "</div>"
+
+
+def _mes_corto(i):
+    return MESES[i][:3].capitalize()
+
+
+def armar_proveedores_scania(wb_mensual, wb_flota=None):
+    """Devuelve (html de las dos pestañas, control) o (None, None) si el reporte mensual no trae el detalle de OS."""
+    os_, contrato, meses = _datos_mensual(wb_mensual)
+    if not os_:
+        return None, None
+    flota = modelos_flota(wb_flota) if wb_flota is not None else {"pat": {}, "int": {}}
+    mis = [m for m, _ in meses]
+    ult = meses[-1][1] if meses else ""
+    periodo = (f"{MESES[mis[0]].capitalize()} a {ult.lower()}" if len(mis) > 1 else ult) if mis else ""
+
+    # ── proveedores ──
+    prov = {}
+    for x in os_:
+        k = x["prov"].upper()
+        d = prov.setdefault(k, {"n": x["prov"], "rub": {}, "mes": {}, "os": 0})
+        d["rub"][x["rubro"]] = d["rub"].get(x["rubro"], 0) + x["total"]
+        d["mes"][x["mes"]] = d["mes"].get(x["mes"], 0) + x["total"]
+        d["os"] += 1
+    cont_mes = {}
+    for c in contrato:
+        if c["c"]:
+            cont_mes[c["mes"]] = cont_mes.get(c["mes"], 0) + c["c"]
+    if cont_mes:
+        d = prov.setdefault(PROV_CONTRATO.upper(), {"n": PROV_CONTRATO, "rub": {}, "mes": {}, "os": 0})
+        d["rub"]["CONTRATO"] = sum(cont_mes.values())
+        for m, v in cont_mes.items():
+            d["mes"][m] = d["mes"].get(m, 0) + v
+    for d in prov.values():
+        d["tot"] = sum(d["rub"].values())
+    lista = sorted(prov.values(), key=lambda d: (-d["tot"], d["n"].lower()))
+    total = sum(d["tot"] for d in lista)
+    n_os = sum(d["os"] for d in lista)
+    rub_tot = {r: sum(d["rub"].get(r, 0) for d in lista) for r, _ in RUBROS}
+    f1 = [[e(d["n"])] + [_pesos(d["rub"].get(r, 0)) if d["rub"].get(r) else "-" for r, _ in RUBROS]
+          + [f'<b>{_pesos(d["tot"])}</b>', f'{_num(d["tot"] * 100 / total, 1, True)}%' if total else "-", str(d["os"])] for d in lista]
+    t1 = ["TOTAL"] + [_pesos(rub_tot[r]) for r, _ in RUBROS] + [_pesos(total), "100%", _num(n_os, 0, True)]
+    f2 = [[e(d["n"])] + [_pesos(d["mes"][m]) if d["mes"].get(m) else "-" for m in mis] + [f'<b>{_pesos(d["tot"])}</b>'] for d in lista]
+    t2 = ["TOTAL"] + [_pesos(sum(d["mes"].get(m, 0) for d in lista)) for m in mis] + [_pesos(total)]
+    pend = [MESES[m].capitalize() for m in mis if m not in cont_mes]
+    mayor = lista[0] if lista else None
+    pg1 = (f'<div class="apartado gst" id="gpv" hidden><header class="aph"><h1>Gasto por proveedor</h1><p>{e(periodo)} · todas las OS vigentes (sin dadas de baja) '
+           f'y el contrato Scania por km, que va a nombre de {e(PROV_CONTRATO)}.</p></header>'
+           + _kpis([("Gasto total", _pesos(total), periodo), ("Proveedores", str(len(lista)), f"{_num(n_os, 0, True)} OS"),
+                    ("Mayor proveedor", mayor["n"] if mayor else "-", _pesos(mayor["tot"]) if mayor else ""),
+                    ("Contrato Scania (km)", _pesos(rub_tot["CONTRATO"]), ("sin factura: " + ", ".join(pend)) if pend else "")])
+           + '<section><h2>Por rubro</h2><p class="nota">De mayor a menor gasto. «OS unidades Scania» son los trabajos hechos a los camiones Scania por cualquier proveedor: el detalle por camión está en la pestaña «Scania por camión».</p>'
+           + _tabla(["Proveedor"] + [n for _, n in RUBROS] + ["Total", "% del total", "OS"], f1, t1)
+           + '</section><section><h2>Mes a mes</h2><p class="nota">Todos los rubros juntos. El contrato Scania va en el mes de su factura.</p>'
+           + _tabla(["Proveedor"] + [_mes_corto(m) for m in mis] + ["Total"], f2, t2)
+           + "</section>"
+           + '<section><h2>Notas</h2><ul class="hechos"><li>Las notas de crédito ya vienen restadas en el monto del proveedor. «OS» incluye solicitudes todavía sin valorizar ($0).</li>'
+           + (f'<li>Contrato Scania sin factura cargada en: {e(", ".join(pend))}.</li>' if pend else "")
+           + "<li>Cada nombre de proveedor se muestra como está cargado en el sistema: si uno aparece escrito de dos formas, son dos filas.</li></ul></section></div>")
+
+    # ── Scania por camión ──
+    uni = {}
+
+    def u_de(eq):
+        k = _interno(eq) if not str(eq).lower().startswith("sin identificar") else str(eq)
+        return uni.setdefault(k, {"eq": k, "pat": "", "flota": "", "km": 0, "cont": {}, "os": []})
+    for c in sorted(contrato, key=lambda c: c["mes"]):
+        u = u_de(c["eq"])
+        if c["pat"]:
+            u["pat"] = c["pat"]
+        u["flota"] = c["flota"] or u["flota"]
+        u["km"] += c["km"] if isinstance(c["km"], (int, float)) else 0
+        if c["c"]:
+            u["cont"][c["mes"]] = u["cont"].get(c["mes"], 0) + c["c"]
+    for x in os_:
+        if x["rubro"] == "SCANIA OS":
+            u_de(x["equipo"])["os"].append(x)
+    sin_mod = []
+    for k, u in uni.items():
+        dato = flota["pat"].get(u["pat"]) or next((flota["pat"].get(p) for p in u["pat"].split("/") if p in flota["pat"]), None) or flota["int"].get(k)
+        u["modelo"] = dato["modelo"] if dato else SIN_MODELO
+        u["anio"] = dato["anio"] if dato else None
+        u["obs"] = dato["obs"] if dato else ""
+        u["c_tot"] = sum(u["cont"].values())
+        u["o_tot"] = sum(x["total"] for x in u["os"])
+        u["tot"] = u["c_tot"] + u["o_tot"]
+        if not dato and not k.lower().startswith("sin identificar"):
+            sin_mod.append(f'{u["pat"] or "sin patente"} ({k})')
+    us = sorted(uni.values(), key=lambda u: (-u["tot"], u["eq"]))
+    tot_s = sum(u["tot"] for u in us)
+    c_s, o_s = sum(u["c_tot"] for u in us), sum(u["o_tot"] for u in us)
+    n_os_s = sum(len(u["os"]) for u in us)
+    mods = {}
+    for u in us:
+        m = mods.setdefault(u["modelo"], {"n": 0, "km": 0, "c": 0, "on": 0, "o": 0})
+        m["n"] += 1; m["km"] += u["km"]; m["c"] += u["c_tot"]; m["on"] += len(u["os"]); m["o"] += u["o_tot"]
+    orden_m = sorted(mods, key=lambda m: (m == SIN_MODELO, -(mods[m]["c"] + mods[m]["o"])))
+    fm = [[f"<b>{e(m)}</b>", str(mods[m]["n"]), _num(mods[m]["km"], 0, True), _pesos(mods[m]["c"]), str(mods[m]["on"]), _pesos(mods[m]["o"]),
+           f'<b>{_pesos(mods[m]["c"] + mods[m]["o"])}</b>', _pesos((mods[m]["c"] + mods[m]["o"]) / mods[m]["n"]),
+           f'{_num((mods[m]["c"] + mods[m]["o"]) * 100 / tot_s, 1, True)}%' if tot_s else "-"] for m in orden_m]
+    tm = ["TOTAL", str(len(us)), _num(sum(u["km"] for u in us), 0, True), _pesos(c_s), str(n_os_s), _pesos(o_s), _pesos(tot_s), _pesos(tot_s / len(us)) if us else "-", "100%"]
+    fu = [[f"<b>{e(u['pat'] or '-')}</b>", e(u["eq"]), e(u["modelo"]), e(u["anio"] or ""), _num(u["km"], 0, True), _pesos(u["c_tot"]) if u["c_tot"] else "-",
+           str(len(u["os"])), _pesos(u["o_tot"]) if u["o_tot"] else "-", f"<b>{_pesos(u['tot'])}</b>"] for u in us]
+    tu = ["TOTAL", "", "", "", _num(sum(u["km"] for u in us), 0, True), _pesos(c_s), str(n_os_s), _pesos(o_s), _pesos(tot_s)]
+    det = []
+    for m in orden_m:
+        grupo = [u for u in us if u["modelo"] == m]
+        det.append(f'<h3 class="barra" style="background:#2E5233">{e(m)} · {len(grupo)} camiones · {e(_pesos(mods[m]["c"] + mods[m]["o"]))}</h3>')
+        for u in grupo:
+            cm = [m2 for m2 in mis if u["cont"].get(m2)]
+            cuerpo = ""
+            if u["obs"]:
+                cuerpo += f'<p class="aviso">{e(u["obs"])}</p>'
+            if cm:
+                cuerpo += "<h4>Contrato por km</h4>" + _tabla([_mes_corto(m2) for m2 in cm] + ["Total"], [[_pesos(u["cont"][m2]) for m2 in cm] + [f"<b>{_pesos(u['c_tot'])}</b>"]], der=set(range(len(cm) + 1)))
+            if u["os"]:
+                filas = []
+                for x in sorted(u["os"], key=lambda x: (x["fecha"] or datetime.datetime(1900, 1, 1), x["os"])):
+                    mismo = lambda t: re.sub(r"\s+", " ", t).strip().lower()
+                    detalle = x["detalle"] if x["detalle"] and mismo(x["detalle"]) != mismo(x["trabajo"]) else ""
+                    filas.append([x["fecha"].strftime("%d/%m/%Y") if x["fecha"] else MESES[x["mes"]].capitalize(), e(x["os"]), e(x["prov"]),
+                                  f'<span class="obs">{e(x["trabajo"])}</span>', f'<span class="obs">{e(detalle)}</span>' if detalle else "",
+                                  _pesos(x["total"]) if x["total"] else "$ 0", e(x["estado"].replace("_", " ").lower())])
+                cuerpo += f"<h4>Qué se le hizo ({len(u['os'])} OS)</h4>" + _tabla(["Fecha", "OS", "Proveedor", "Trabajo pedido", "Detalle del material / obs. del proveedor", "Total", "Estado"],
+                                                                                   filas, ["", "", "", "", "Total OS", _pesos(u["o_tot"]), ""], der={5})
+            else:
+                cuerpo += '<p class="nota">Sin OS en el período.</p>'
+            sm = f'{e(u["eq"])} · {e(u["modelo"])}{(" · " + e(u["anio"])) if u["anio"] else ""} · {len(u["os"])} OS · {e(_pesos(u["tot"]))}'
+            det.append(f'<details class="hist"><summary><b>{e(u["pat"] or "-")}</b> <span class="sm">{sm}</span></summary>{cuerpo}</details>')
+    aviso = ""
+    if wb_flota is None:
+        aviso = '<p class="aviso">⚠ No se subió el Excel de flota: los camiones no tienen modelo. Para verlo, subilo junto con los otros dos (tiene que tener las columnas Patente y MODELO).</p>'
+    elif sin_mod:
+        aviso = f'<p class="aviso">⚠ {len(sin_mod)} camiones no están en el Excel de flota y quedan «{SIN_MODELO}»: {e(", ".join(sin_mod))}. Sumalos al Excel de flota y volvé a cargar.</p>'
+    pg2 = (f'<div class="apartado gst" id="gsc" hidden><header class="aph"><h1>Scania por camión</h1><p>{e(periodo)} · contrato por km (facturas de Scania, sin impuestos) '
+           f'+ las OS de cada camión Scania, con su patente, modelo y año.</p></header>'
+           + _kpis([("Total Scania", _pesos(tot_s), f"{len(us)} camiones"), ("Contrato por km", _pesos(c_s), ("sin factura: " + ", ".join(pend)) if pend else ""),
+                    ("OS de los camiones", _pesos(o_s), f"{n_os_s} OS"), ("Modelos", str(len([m for m in mods if m != SIN_MODELO])), "")])
+           + aviso
+           + "<section><h2>Por modelo</h2>" + _tabla(["Modelo", "Camiones", "Km facturados", "Contrato", "OS", "Monto OS", "Total", "Promedio por camión", "% del total"], fm, tm)
+           + "</section><section><h2>Por camión</h2><p class=\"nota\">De mayor a menor gasto. El detalle de cada uno está abajo, agrupado por modelo.</p>"
+           + _tabla(["Patente", "Interno", "Modelo", "Año", "Km facturados", "Contrato", "OS", "Monto OS", "Total"], fu, tu, der={4, 5, 6, 7, 8})
+           + "</section><section><h2>Qué se le hizo a cada camión</h2><p class=\"nota\">Tocá un camión para ver su contrato mes a mes y cada OS: fecha, proveedor, trabajo y monto. El sistema no carga la tarea realizada: se muestra el trabajo pedido y, si es distinto, el detalle del material u observación del proveedor.</p>"
+           + "".join(det) + "</section></div>")
+    control = {"proveedores": len(lista), "total": total, "os": n_os, "camiones": len(us), "scania": tot_s, "sin_modelo": sin_mod,
+               "modelos": {m: mods[m]["n"] for m in orden_m}, "sin_factura": pend}
+    return pg1 + pg2, control
+
+
+CSS_EXTRA = (".gst tr.gtot td{border-top:2px solid var(--ink);background:var(--bg2)}"
+             ".gst details.hist .tw{margin:4px 13px 12px;border:1px solid var(--ln);border-radius:6px}"
+             ".gst details.hist p.aviso,.gst details.hist p.nota{margin:8px 13px}"
+             ".gst details.hist h4{font:600 15px var(--ti);margin:14px 13px 6px}")
+
+
 def procesar(carpeta):
     """Lee los Excel de gastos que haya en la carpeta y arma el HTML del apartado. Devuelve un dict."""
-    out = {"html": None, "errores": [], "archivos": {}, "control": None, "hojas": 0, "descripcion": ""}
+    out = {"html": None, "errores": [], "archivos": {}, "control": None, "control_ps": None, "hojas": 0, "descripcion": ""}
     libros = {}
     for f in sorted(os.listdir(carpeta)) if os.path.isdir(carpeta) else []:
         if not f.lower().endswith((".xlsx", ".xlsm")) or f.startswith("~$"):
@@ -585,15 +894,19 @@ def procesar(carpeta):
             out["errores"].append(f"No se pudo abrir {f}. Detalle: {type(ex).__name__}: {ex}")
             continue
         t = _clasificar(wb)
+        if t is None and es_flota(wb):
+            t = "flota"
         if t is None:
-            out["errores"].append(f"{f}: no reconozco este Excel como el reporte mensual (una hoja por mes) ni como el de resultados (hoja Resumen).")
+            out["errores"].append(f"{f}: no reconozco este Excel como el reporte mensual (una hoja por mes), el de resultados (hoja Resumen) ni el de flota (columnas Patente y MODELO).")
             continue
         if t in libros:
-            out["errores"].append(f"{f}: hay dos archivos del mismo tipo ({'mensual' if t == 'mensual' else 'resultados'}). Dejá uno solo.")
+            out["errores"].append(f"{f}: hay dos archivos del mismo tipo ({t}). Dejá uno solo.")
             continue
         libros[t] = (f, ruta, wb)
         out["archivos"][t] = f
-    if not libros:
+    if not libros or set(libros) == {"flota"}:
+        if libros:
+            out["errores"].append("Solo subiste el Excel de flota: tiene que ir junto con el reporte mensual y el de resultados.")
         return out
 
     # identificadores de cada hoja
@@ -628,11 +941,20 @@ def procesar(carpeta):
             partes.append(f'<div class="apartado gst" id="{i}"{" data-grupo=gr" if tipo == "resultados" else ""} hidden>'
                           f'<header class="aph"><h1>{e(titulo)}</h1>{"<p>" + e(sub) + "</p>" if sub else ""}</header>{nav}{cuerpo}</div>')
             out["hojas"] += 1
+    extra = ""
+    if "mensual" in libros:
+        try:
+            extra, out["control_ps"] = armar_proveedores_scania(libros["mensual"][2], libros["flota"][2] if "flota" in libros else None)
+            extra = extra or ""
+        except Exception as ex:
+            out["errores"].append(f"No se pudieron armar las pestañas Proveedores y Scania por camión. Detalle: {type(ex).__name__}: {ex}")
     if vacias:
         out["errores"].append(f"{vacias} hoja(s) llegaron sin contenido: si el Excel tiene fórmulas, abrilo y guardalo en Excel antes de subirlo.")
     tabs = []
     if "resultados" in libros:
         tabs.append('<button type="button" data-ir="gr00" data-grupo="gr">Resultados del año</button>')
+    if extra:
+        tabs.append('<button type="button" data-ir="gpv">Proveedores</button><button type="button" data-ir="gsc">Scania por camión</button>')
     if "mensual" in libros:
         if tabs:
             tabs.append('<span class="sep"></span>')
@@ -644,7 +966,8 @@ def procesar(carpeta):
     meses = [h for t, h, _, _ in planes if t == "mensual" and es_mes(h)]
     out["descripcion"] = (f"{meses[0]} a {meses[-1].lower()}" if len(meses) > 1 else (meses[0] if meses else "")) + (
         " · resultados del año" if "resultados" in libros else "")
-    out["html"] = f'<template data-tabs>{"".join(tabs)}</template><div data-inicio="{inicio}"></div><style>{est.css()}</style>' + "".join(partes)
+    out["html"] = (f'<template data-tabs>{"".join(tabs)}</template><div data-inicio="{inicio}"></div><style>{est.css()}{CSS_EXTRA}</style>'
+                   + "".join(partes) + extra)
     return out
 
 

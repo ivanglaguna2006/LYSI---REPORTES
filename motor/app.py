@@ -365,7 +365,7 @@ HTML_APP = r"""
 <div class="meses" id="meses"></div>
 <div class="panel" id="panel" hidden></div></section>
 <section><h2>Informe de mantenimiento</h2>
-<p class="nota">Subí juntos los dos Excel del informe de mantenimiento tal como los generás: el reporte mensual (una hoja por mes) y el de resultados del año. La aplicación los muestra como están, no recalcula nada. Si no subís nada, Resultados queda como está publicado.</p>
+<p class="nota">Subí juntos los Excel del informe de mantenimiento tal como los generás: el reporte mensual (una hoja por mes) y el de resultados del año, más el Excel de flota (columnas Patente y MODELO) para que «Scania por camión» muestre el modelo de cada camión. Los dos reportes se muestran como están; las pestañas «Proveedores» y «Scania por camión» se arman con el detalle de OS del mensual. Si no subís nada, queda como está publicado.</p>
 <div class="fila"><label for="gas-arch">Excel de resultados</label><input type="file" id="gas-arch" multiple accept=".xlsx,.xlsm"></div>
 <div id="gas-estado" role="status"></div></section>
 <!--VEL-ADM-->
@@ -1103,7 +1103,7 @@ function clasificar(n){n=n.toLowerCase();if(n.indexOf("consumo")>=0&&n.indexOf("
 function leer(file){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok({n:file.name,b:a64(new Uint8Array(r.result))});};r.onerror=function(){no(r.error);};r.readAsArrayBuffer(file);});}
 function pintarGas(){var el=$("gas-estado"),hay=!!(LYSI.cajas&&LYSI.cajas.gastos);
  if(GAS.length)estado(el,"Para procesar: "+esc(GAS.map(function(x){return x.n;}).join(" · "))+". Reemplazan a lo publicado cuando publiques.","av");
- else estado(el,hay?"El Informe de mantenimiento está publicado"+(LYSI.info&&LYSI.info.gastos?" ("+esc(LYSI.info.gastos)+")":"")+". Para actualizarlo, subí los dos Excel nuevos.":"Todavía no hay nada publicado en el Informe de mantenimiento.");}
+ else estado(el,hay?"El Informe de mantenimiento está publicado"+(LYSI.info&&LYSI.info.gastos?" ("+esc(LYSI.info.gastos)+")":"")+". Para actualizarlo, subí los Excel nuevos (mensual, resultados y flota).":"Todavía no hay nada publicado en el Informe de mantenimiento.");}
 $("gas-arch").addEventListener("change",function(ev){var fs=Array.prototype.slice.call(ev.target.files||[]);if(!fs.length)return;
  Promise.all(fs.map(leer)).then(function(xs){GAS=xs;invalidar();pintarGas();});});
 function invalidar(){RES=null;$("ver-previa-g").disabled=true;$("ver-previa").disabled=true;$("publicar").disabled=true;$("proc-res").innerHTML="";$("proc-estado").innerHTML="";sucio(true);}
@@ -1155,6 +1155,9 @@ function pintarRes(){var r=RES,h="";
   r.meses.forEach(function(m){if(m.investigar.length){h+='<h3 style="font-size:19px">A investigar en '+esc(m.nombre)+'</h3><ul class="hechos">';m.investigar.forEach(function(x){h+="<li><b>"+esc(x.unidad)+"</b>: "+esc(x.motivo)+(x.manual?" <span class=\"tag\">decisión registrada</span>":"")+"</li>";});h+="</ul>";}});}
  var g=r.gastos;if(g){h+='<h3 style="font-size:19px">Informe de mantenimiento</h3>';g.errores.forEach(function(x){h+='<div class="estado err">'+esc(x)+"</div>";});
   if(g.html){h+='<p class="nota">'+g.hojas+" hojas leídas · "+esc(g.descripcion)+". Control: el resumen de cada mes, tal como figura en el Excel.</p>";
+   var ps=g.control_ps;if(ps){h+='<p class="nota">Proveedores: '+ps.proveedores+" · "+num(ps.os)+" OS · total $ "+num(ps.total)+". Scania por camión: "+ps.camiones+" camiones · $ "+num(ps.scania)+" · "+Object.keys(ps.modelos).map(function(m){return esc(m)+": "+ps.modelos[m];}).join(", ")+".</p>";
+    if(ps.sin_modelo.length)h+='<div class="estado av">'+ps.sin_modelo.length+" camiones sin modelo (no están en el Excel de flota): "+esc(ps.sin_modelo.join(", "))+".</div>";}
+   if(!g.archivos||!g.archivos.flota)h+='<div class="estado av">No subiste el Excel de flota: «Scania por camión» sale sin modelos.</div>';
    if(g.control){h+='<div class="tw"><table><thead><tr>'+g.control.cab.map(function(c){return"<th>"+esc(c)+"</th>";}).join("")+"</tr></thead><tbody>"+g.control.filas.map(function(f){return"<tr>"+f.map(function(c,i){return'<td'+(i?' class="r"':"")+">"+esc(c)+"</td>";}).join("")+"</tr>";}).join("")+"</tbody></table></div>";}}}
  $("proc-res").innerHTML=h;var ok=!!r.html&&!r.errores.length&&!(g&&(g.errores.length||!g.html));$("ver-previa-g").disabled=!(g&&g.html);
  estado($("proc-estado"),ok?"Listo: "+r.meses.length+" mes(es) armados. Revisá el control de abajo y la vista previa antes de publicar.":(r.html?"Se calculó, pero hay archivos con problemas. Corregilos antes de publicar.":"Todavía no hay ningún mes que se pueda calcular."),ok?"":"err");

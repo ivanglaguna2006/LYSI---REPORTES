@@ -5,7 +5,9 @@
   python3 cargar_gastos.py <carpeta_con_los_dos_excel> --publicar -> además reescribe datos.json.
 
 La carpeta tiene los dos Excel de gastos tal como se generan: el reporte mensual (una hoja por mes) y el de
-resultados del año. Se reconocen por sus hojas, no por el nombre. La aplicación los muestra como están.
+resultados del año, más el Excel de flota (columnas Patente y MODELO) para el modelo de cada camión Scania.
+Se reconocen por su contenido, no por el nombre. La aplicación muestra los dos reportes como están y, con el
+detalle de OS del mensual, arma las pestañas «Proveedores» y «Scania por camión».
 Contraseñas, solo por variables de entorno (nunca se escriben en el repositorio):
   LYSI_ADMIN   contraseña de administración (obligatoria)
   LYSI_GASTOS  contraseña con la que se abre el Informe de mantenimiento. Solo hace falta la primera vez o para cambiarla.
@@ -39,7 +41,7 @@ def main():
 
     r = G.procesar(args[0])
     print("Archivos reconocidos:")
-    for t, n in (("mensual", "Reporte mensual"), ("resultados", "Resultados del año")):
+    for t, n in (("mensual", "Reporte mensual"), ("resultados", "Resultados del año"), ("flota", "Flota (modelos)")):
         print(f"  {n:20s} {r['archivos'].get(t, '— FALTA —')}")
     print("\nCONTROL")
     for x in r["errores"]:
@@ -51,9 +53,21 @@ def main():
         print("  " + " | ".join(c["cab"][:7]))
         for f in c["filas"]:
             print("  " + " | ".join(f[:7]))
+    ps = r.get("control_ps")
+    if ps:
+        print("\nPROVEEDORES Y SCANIA POR CAMIÓN")
+        print(f"  {ps['proveedores']} proveedores · {ps['os']} OS · total $ {ps['total']:,.0f}".replace(",", "."))
+        print(f"  Scania: {ps['camiones']} camiones · $ {ps['scania']:,.0f}".replace(",", ".")
+              + " · " + ", ".join(f"{m}: {n}" for m, n in ps["modelos"].items()))
+        if ps["sin_factura"]:
+            print("  Contrato Scania sin factura en: " + ", ".join(ps["sin_factura"]))
+        if ps["sin_modelo"]:
+            print(f"  AVISO: {len(ps['sin_modelo'])} camiones sin modelo (no están en el Excel de flota): " + ", ".join(ps["sin_modelo"]))
+    if "flota" not in r["archivos"]:
+        print("\nAVISO: no está el Excel de flota; «Scania por camión» sale sin modelos.")
     if r["errores"] or not r["html"]:
         sys.exit("\nNo se publica: hay errores o no hay ningún Excel de gastos reconocido.")
-    if len(r["archivos"]) < 2:
+    if len([t for t in r["archivos"] if t != "flota"]) < 2:
         print("\nAVISO: falta uno de los dos Excel; se publicaría solo el que está.")
     if not publicar:
         print("\nSolo control: no se modificó nada. Para publicar, repetir con --publicar.")
@@ -78,6 +92,8 @@ def main():
     # Excel originales: van cifrados con la contraseña del apartado, en un archivo aparte que la app baja solo si alguien lo pide
     orig = {}
     for t, nombre in r["archivos"].items():
+        if t == "flota":        # el de flota no se ofrece como «Excel original»
+            continue
         with open(os.path.join(args[0], nombre), "rb") as fh:
             orig[t] = {"n": nombre, "c": P.cifrar(base64.b64encode(fh.read()).decode(), k or cg)}
     nuevo["info"]["gastos_orig"] = sorted(orig)

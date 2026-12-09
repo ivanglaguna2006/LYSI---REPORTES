@@ -10,7 +10,8 @@ https://ivanglaguna2006.github.io/LYSI---REPORTES/
 - `motor/`: el código de cálculo (reglas del Prompt Maestro v4.7). Es el mismo que la app lleva adentro.
 - `cargar_mes.py`: carga un mes desde acá, con el mismo resultado que la pantalla de Administración.
 - `cargar_gastos.py`: carga el apartado Informe de mantenimiento a partir de los dos Excel de gastos.
-- `motor/gastos.py`: pasa esos dos Excel a página, tal como están (no recalcula nada).
+- `motor/gastos.py`: pasa esos dos Excel a página, tal como están (no recalcula nada), y arma con el detalle de OS del
+  mensual las pestañas «Proveedores» y «Scania por camión» (ver «Proveedores y Scania por camión»).
 - `regenerar.py`: vuelve a armar Combustible con los archivos ya cargados, sin sumar ninguno. Se usa después de un cambio de software en `motor/`.
 - `motor/renpre.py`: el cruce de remitos contra declaraciones RENPRE (herramienta «Declaraciones RENPRE» del inicio). Corre en el navegador con Pyodide (instala `xlrd` aparte para el .xls) y también desde la consola con `control_renpre.py`.
 - `control_renpre.py`: `python3 control_renpre.py <remitos.xlsx> <declaraciones.xls>` imprime el control en texto (`--html x.html` guarda la pantalla). No publica nada.
@@ -208,10 +209,11 @@ Requisitos de Python: pandas, openpyxl, cryptography.
 
 En la app el apartado se llama «Informe de mantenimiento»; tiene su propia contraseña y no toca Combustible. La app muestra los dos Excel que Ivo ya genera:
 el reporte mensual (una hoja por mes, `REPORTE_MENSUAL_LYSI_...xlsx`) y el de resultados del año
-(`REPORTE_RESULTADOS_LYSI_...xlsx`). Cada carga reemplaza lo anterior: van siempre los dos archivos completos.
+(`REPORTE_RESULTADOS_LYSI_...xlsx` o `REPORTE_GENERAL_LYSI_...xlsx`), más el Excel de flota para los modelos Scania
+(ver «Proveedores y Scania por camión»). Cada carga reemplaza lo anterior: van siempre los tres archivos completos.
 
 1. `git pull`.
-2. Copiar los dos Excel a una carpeta vacía.
+2. Copiar los tres Excel (mensual, resultados y flota) a una carpeta vacía.
 3. Control, sin publicar: `LYSI_ADMIN='<contraseña>' python3 cargar_gastos.py <carpeta>`
 4. Mostrarle a Ivo el control (el resumen de cada mes tal como figura en el Excel) y **esperar su OK**.
 5. Con su OK: repetir con `--publicar`, y después commit y push de `datos.json` y `originales.json` a `main`
@@ -221,6 +223,25 @@ el reporte mensual (una hoja por mes, `REPORTE_MENSUAL_LYSI_...xlsx`) y el de re
    Si hay mails habilitados, al menos uno tiene que tener permiso de «gastos» (si no, `sellar` corta con un aviso).
 6. Si el control avisa que hay hojas sin contenido, el Excel se guardó sin valores calculados: pedirle a Ivo
    que lo abra y lo guarde en Excel, y volver a cargarlo. No se publica así.
+
+### Proveedores y Scania por camión (pedido de Ivo, 09/12/2026)
+
+Dos pestañas más del Informe de mantenimiento, después de «Resultados del año» (`gpv` y `gsc`), armadas en
+`armar_proveedores_scania()` de `motor/gastos.py`:
+- **Fuentes**: del reporte mensual, cada OS de los bloques «PROVEEDOR — n OS — $…» (columnas por nombre: FECHA, OS,
+  EQUIPO, TRABAJO PEDIDO, DETALLE…, TOTAL, ESTADO, RUBRO = MANTENIMIENTO / SCANIA OS / GOMERÍA / RESIDUOS) y la tabla
+  «MANTENIMIENTO SCANIA POR UNIDAD» de cada mes (PATENTE, EQUIPO, KM FACTURADOS, CONTRATO). El contrato va a nombre de
+  Scania Argentina S.A.U. Modelo y año: un **tercer Excel, el de flota** (`flota 2025..xlsx` de Ivo, en
+  `Escritorio\LYSI\PATENTES Y KM`; se reconoce por las columnas Patente y MODELO; solo filas de marca Scania). Se busca por
+  patente y, si no, por interno. Si MODELO no es un Scania se toma la Potencia; si MODELO y Potencia no coinciden (P410 /
+  P420) se avisa en el camión. Sin ese Excel la pestaña sale con «Sin dato» y un aviso. El de flota no va a `originales.json`.
+- **Proveedores**: total por rubro (mantenimiento, OS unidades Scania, contrato, gomería, residuos), % y OS; y mes a mes.
+- **Scania por camión**: por modelo, por camión (patente, interno, modelo, año, km, contrato, OS, total) y un desplegable
+  por camión, agrupado por modelo, con el contrato mes a mes y cada OS (qué se le hizo).
+- **Referencia** (mensual y general al 18/11/2026): 90 proveedores, 1 595 OS, $ 1 361 576 542; Scania 69 camiones,
+  $ 510 276 449 (contrato $ 249 697 210 ene–sep + OS $ 260 579 239). Con `flota 2025` quedan 13 camiones sin modelo
+  (AH743T…, AI…, T 055–T 057).
+- Para cargar: los tres Excel juntos en la carpeta de `cargar_gastos.py` o en Administración.
 
 ## Acciones por unidad (Informe de combustible)
 
