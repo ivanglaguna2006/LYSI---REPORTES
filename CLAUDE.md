@@ -180,6 +180,32 @@ Fuera de esas columnas nada cambia (se abre y guarda con openpyxl; se rechazan .
 procesada con filas nuevas: se recalcula completa. La especificación está en el proyecto «LYSI app» (documento «Circulación
 nocturna — Especificación»). Si Ivo pasa la planilla por acá, se corre `control_nocturna.py` y se le devuelve el archivo.
 
+### Carga quincenal automática (pedido de Ivo, 09/12/2026)
+
+Una tarea programada los días 1 y 16 suma la quincena anterior a la planilla acumulada y la procesa, sin que Ivo baje nada.
+
+- **Planilla acumulada** (una sola que crece): `Escritorio\LYSI\CIRCULACION NOCTURNA\Circulacion nocturna.xlsx` en la PC de Ivo.
+  Arrancó de su `CN 1.xlsx` (12/06 a 17/09/2026, cargado a mano) con el 18/09 al 30/11/2026 sumado desde Filarus.
+  Antes de reemplazarla se guarda la versión anterior en `…\CIRCULACION NOCTURNA\anteriores\Circulacion nocturna hasta AAAA-MM-DD.xlsx`.
+- **Fuente**: Filarus → Reportes → Circulación Nocturna. Solo deja pedir un día por vez («Inicio de Jornada»); el día pedido
+  es la mañana en que termina la noche (la noche del 01/11 al 02/11 sale pidiendo el 02/11) y es la columna **Fecha** de la
+  planilla. Sin flota ni móvil, «Moviles con Circulación» tildado. Duración = `CNMinutosMovimiento` (el sistema descuenta las
+  detenciones: nunca fin − inicio); Distancia KM = `CNKmRecorrido` redondeado al entero, igual que el Excel de Filarus.
+  Comprobado contra el export de Filarus del 02/11 y contra lo cargado a mano el 16 y 17/09.
+- `nocturna_filarus.js`: se corre con Claude in Chrome (`javascript_tool`) en una pestaña de Filarus ya iniciada,
+  reemplazando `__DESDE__` y `__HASTA__`. Hace el pedido de cada día por la API de la página y baja a Descargas
+  `CN_filarus_<desde>_al_<hasta>.json` (sin ventana de guardar). Un día sin circulaciones viene con `filas: []`.
+- `sumar_nocturna.py <planilla.xlsx> <filarus.json> <salida.xlsx>`: agrega al final los días que la planilla todavía no tiene
+  (un día ya presente no se toca; sale con código 3 si no había nada nuevo), con «NO HAY REPORTE» en los días sin
+  circulaciones y el formato de la última fila con datos; después corre `nocturna.procesar` sobre la planilla entera y
+  `nocturna.verificar` contra la planilla con las filas sumadas. Imprime el resumen del período (circulaciones, TRAFICO /
+  INICIO DE JORNADA, minutos autorizados y operativos, días sin reporte, los 5 choferes con más minutos operativos).
+- Período de cada corrida: el día 16 va del 1 al 15 del mes; el día 1, del 16 al último día del mes anterior.
+- Referencia: 18/09 al 30/11/2026 = 403 circulaciones (257 TRAFICO, 146 INICIO DE JORNADA), 2 685 min autorizados y
+  20 653 operativos, 7 días sin reporte (27/09, 12/10, 18/10, 01/11, 15/11, 22/11, 29/11).
+- La planilla procesada se manda por mail desde el Gmail de Ivo, adjunta, al destinatario que él defina (hasta que lo defina,
+  a su propio Gmail). Si Filarus pide iniciar sesión o falla un día, no se toca la planilla: se le avisa a Ivo.
+
 ## Control RENPRE
 
 La herramienta no guarda datos ni pide contraseña: la persona sube el Excel de remitos del mes (hoja «Remitos»,
