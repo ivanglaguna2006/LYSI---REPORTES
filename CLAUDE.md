@@ -296,9 +296,13 @@ Dos pestañas más del Informe de mantenimiento, después de «Resultados del a�
 - Propuesta de reorganización completa del informe (críticas y destino de cada hoja): doc «Informe de mantenimiento —
   Crítica y nueva distribución».
 
-## Acciones por unidad (Informe de combustible)
+## Acciones por unidad y por chofer (Informe de combustible)
 
-En «Consumo por unidad vs ideal» de cada mes hay una columna Acciones y en la ficha de cada unidad un bloque con sus pendientes y sus hechas por mes. Todo el que entra al informe puede escribir, editar, borrar y marcar pendiente o hecha; queda firmado con su mail. Al final de las pestañas hay una hoja «Acciones» que junta todas por mes y unidad, con filtro por estado y por mes (`acnHoja`).
+En «Consumo por unidad vs ideal» y en «Choferes» de cada mes hay una columna Acciones, y en la ficha de cada unidad un bloque con sus pendientes, seguimientos y hechas por mes. Todo el que entra al informe puede escribir, editar, borrar y cambiar el estado; queda firmado con su mail. Al final de las pestañas hay una hoja «Acciones» que junta todas por mes, con filtro por estado (Todas / Pendientes y seguimiento / Hechas), por tipo (Todo / Unidades / Choferes) y por mes (`acnHoja`).
+
+- **Estados** (pedido de Ivo, 10/12/2026): Pendiente, **Seguimiento** y Hecha. Seguimiento es una anotación que acompaña a la unidad o al chofer con el paso de los meses, no algo puntual para hacer: tocar su etiqueta abre el editor (no se marca hecha con un toque) y en la hoja «Acciones» va junto con las pendientes. Las pendientes y las de seguimiento de un mes siguen apareciendo en los meses siguientes.
+- **Choferes**: la acción es del chofer (`{tipo:"chofer", chofer:"APELLIDO NOMBRE"}` en lugar de `unidad`), no de la fila chofer + unidad: sale en todas sus filas y en todos los meses. Se compara el nombre en mayúsculas y sin espacios dobles (`acnCk`). «Sin ID conductor» no lleva acciones.
+- Lo que una versión de la app no entiende (por ejemplo un estado nuevo) se conserva tal cual al guardar (`otros` en `acnLeer`): no se borra.
 
 - La app es estática, así que las acciones **no** están en `datos.json`: viven en `acciones.json`, en un repositorio **privado aparte** (lo elige Ivo), cifradas con una clave propia (`k`, 64 bytes, nunca rota). La columna se agrega por JavaScript en pantalla (`acnColumna`): no cambia el HTML cifrado del informe ni hace falta regenerar nada.
 - La conexión es `adm["acciones"] = {o, r, t, k}` y se configura en Administración → «Dónde se guardan las acciones». Viaja en `datos["cajas"]["acciones"]`, sellada con la llave vigente de Combustible, y **hay que re-sellarla cada vez que esa llave cambia**: lo hacen `P.sellar` (scripts) y `publicar()` (app). Sin esa caja la columna no aparece.
