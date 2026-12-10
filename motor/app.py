@@ -263,6 +263,11 @@ th.acn-col{min-width:280px}
 td.acn-txt{white-space:normal;min-width:260px;width:100%}
 td.acn-txt .acn-it{border-bottom:0;padding:0}
 #ficha-acn h4{font:600 15px var(--ti);margin:14px 0 4px}
+/* interno al lado de la patente (o patente al lado del interno): va por CSS, así no cambia el texto de la celda */
+[data-int]::after{content:attr(data-int);display:inline-block;margin-left:7px;padding:0 6px;border-radius:4px;background:#EEF0F2;color:#3F453A;font:600 11.5px/1.65 var(--ti);letter-spacing:.02em;white-space:nowrap;vertical-align:1px}
+thead [data-int]::after{display:none}
+#fl-txt{width:100%;min-height:150px;resize:vertical;font:14px/1.4 ui-monospace,Consolas,monospace;padding:8px 10px;border:1px solid #8A8F84;border-radius:8px;tab-size:12}
+@media print{[data-int]::after{background:none;border:1px solid #999}}
 #ficha-acn .acn-it{font-size:14px}
 #acn-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
 @media print{.acn-add,.acn-ln,.acn-ed,.acn-aviso,.acn-fil{display:none!important}.acn-est{background:none!important;color:#000!important;border-color:#000!important}}
@@ -401,6 +406,12 @@ HTML_APP = r"""
 <div class="fila"><label for="ac-o">Cuenta de GitHub</label><input type="text" id="ac-o" size="18" autocomplete="off"><label for="ac-r">Repositorio privado</label><input type="text" id="ac-r" size="18" autocomplete="off"><label for="ac-t">Token</label><input type="password" id="ac-t" size="30" autocomplete="new-password"></div>
 <div class="fila"><button type="button" class="btn" id="ac-probar">Guardar y probar la conexión</button></div>
 <div id="ac-estado" role="status"></div></section>
+<section><h2>Internos de la flota</h2>
+<p class="nota" id="fl-nota"></p>
+<label for="fl-txt" class="nota">Pegá la lista desde Excel, dos columnas: Interno y Patente (una unidad por renglón; el encabezado puede ir o no).</label>
+<textarea id="fl-txt" spellcheck="false" autocomplete="off" placeholder="Tr 226&#9;AE621GH"></textarea>
+<div class="fila"><button type="button" class="btn" id="fl-pub">Guardar y publicar la lista</button></div>
+<div id="fl-estado" role="status"></div></section>
 </main></div>
 """
 
@@ -464,7 +475,7 @@ function cifrar(texto,pw,z){if(!(pw instanceof Uint8Array)&&!(typeof pw==="strin
   var c={s:a64(salt),i:a64(iv),t:a64(hmac(hmacEst(dk.subarray(32)),m)),c:a64(ct),n:n};if(z)c.z=1;return c;});});}
 window.__lysi={sha256:sha256,pbkdf2:pbkdf2,ctr:ctr,hmac:hmac,hmacEst:hmacEst,abrir:abrir,cifrar:cifrar};
 
-var VISTOS={},CLAVE=null,IDX=null,HALL=[];
+var VISTOS={},CLAVE=null,IDX=null,HALL=[],FLOTA=null,ADM_CAJA=null;
 var $=function(id){return document.getElementById(id);};
 // Barra de pestañas: flechas a los costados, rueda del mouse y arrastre para moverse cuando no entran todas.
 (function(){var tb=$("tabs"),iz=$("tabs-izq"),de=$("tabs-der");if(!tb||!iz||!de)return;
@@ -587,7 +598,7 @@ function mostrar(id,foco){var aps=cont.querySelectorAll(".apartado"),i,ok=false;
  // la hoja activa queda a la vista dentro de su lista (tira en celular, índice lateral en pantallas anchas)
  var ch=ap&&ap.querySelector(".chips"),ca=ch&&ch.querySelector('button[aria-current="true"]');
  if(ca){var rc=ch.getBoundingClientRect(),ra=ca.getBoundingClientRect();ch.scrollLeft+=ra.left-rc.left-(ch.clientWidth-ra.width)/2;ch.scrollTop+=ra.top-rc.top-(ch.clientHeight-ra.height)/2;}
- try{window.scrollTo({top:0,left:0,behavior:"instant"});}catch(e){window.scrollTo(0,0);}prepTablas(ap);medir();espiar();sombras();
+ try{window.scrollTo({top:0,left:0,behavior:"instant"});}catch(e){window.scrollTo(0,0);}prepTablas(ap);if(FLOTA&&ap&&!ap.hasAttribute("data-fl")){marcarInt(ap);ap.setAttribute("data-fl","1");}medir();espiar();sombras();
  var h=ap&&ap.querySelector("h1");document.title=(h?h.textContent.trim()+" · ":"")+$("donde").textContent+" · "+TITULO;if(foco)enfocar(h);}
 // Presentación solamente: no cambia ningún número ni texto de los reportes.
 function realzar(){var i,st=cont.querySelectorAll("style");
@@ -653,7 +664,7 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-caja]"),function(f
   if(!LYSI.cajas||!LYSI.cajas[id])return Promise.reject(new Error("todavía no hay reportes publicados"));
   return abrirReporte(LYSI,id,mail,pw).then(function(r){ORIGEN=fm;VISTOS[id]={h:r.h,n:fm.getAttribute("data-nombre")};
    // en memoria queda la clave del reporte (al azar), no lo que escribió la persona
-   CLAVE={id:id,k:r.k||pw};verReporte(r.h,fm.getAttribute("data-nombre"),false);actividad();if(id==="combustible")acnIniciar(CLAVE.k,mail);});},$("ml-"+id));});
+   CLAVE={id:id,k:r.k||pw};verReporte(r.h,fm.getAttribute("data-nombre"),false);actividad();flotaIniciar(id,CLAVE.k);if(id==="combustible")acnIniciar(CLAVE.k,mail);});},$("ml-"+id));});
 // ── Sesión: se cierra sola a los 15 minutos sin actividad; al cerrar no queda nada descifrado en memoria ──
 var INACTIVO=15*60*1000,ULT=0,TIM=null;
 function actividad(){ULT=Date.now();}
@@ -665,7 +676,7 @@ function vigilar(){if(TIM)return;TIM=setInterval(function(){if(vencida())expirar
 
 ["click","keydown","scroll","touchstart","pointermove"].forEach(function(ev){document.addEventListener(ev,function(){if(acceso.hidden)ULT=Date.now();},{passive:true});});
 vigilar();
-function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;VEL=null;VC=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
+function cerrarTodo(){terminarImp();menuImp(false);cerrarZoom();cerrarFicha();barraBus(false);ACN=null;FLOTA=null;VEL=null;VC=null;VELA={arch:null,res:null};CLAVE=null;IDX=null;VISTOS={};HALL=[];ULT=0;cont.innerHTML="";$("tabs").innerHTML="";app.hidden=true;adm.hidden=true;herr.hidden=true;$("noct").hidden=true;$("herr-barra").hidden=true;acceso.hidden=false;ADM=null;RES=null;
  // al cerrar no queda ninguna contraseña ni el token escritos en la página
  ["cl-comb","cl-gas","cl-vel","cl-adm","gh-t","ac-t","us-mail","gas-arch","vel-arch","herr-rem","herr-dec"].forEach(function(k){var x=$(k);if(x)try{x.value="";}catch(e){}});GAS=[];NUEVAS={};
  document.title=TITULO;window.scrollTo(0,0);var o=ORIGEN&&ORIGEN.querySelector(".entrar");ORIGEN=null;if(o)try{o.focus({preventScroll:true});}catch(e){}}
@@ -729,11 +740,11 @@ function filasDe(ap){var F=[],els=ap.querySelectorAll("h1,h2,h3,summary,p,li,.kp
  for(i=0;i<els.length;i++){var e=els[i],tg=e.tagName;
   if(e.closest("nav,.subnav,.chips,template")||(tg!=="TABLE"&&e.closest("table"))||(e.closest(".kpi,.pod")&&!e.matches(".kpi,.pod")))continue;
   if(tg==="TABLE"){var trs=e.rows;for(j=0;j<trs.length;j++){var cab=trs[j].parentNode.tagName==="THEAD",fila=[],cs=trs[j].cells;
-    for(k=0;k<cs.length;k++){var tx=limpio(cs[k]);fila.push(cab?(tx?{t:tx,s:7}:{t:"",s:7}):celdaX(tx,0));var sp=cs[k].colSpan||1;while(--sp>0)fila.push(cab?{t:"",s:7}:null);}
+    for(k=0;k<cs.length;k++){var tx=cab?limpio(cs[k]):conInt(cs[k]);fila.push(cab?(tx?{t:tx,s:7}:{t:"",s:7}):celdaX(tx,0));var sp=cs[k].colSpan||1;while(--sp>0)fila.push(cab?{t:"",s:7}:null);}
     F.push(fila);}F.push([]);continue;}
   if(e.matches(".kpi")){var a=e.querySelector(".kl"),b=e.querySelector(".kv"),c=e.querySelector(".kn");F.push([celdaX(a?limpio(a):"",1),celdaX(b?limpio(b):"",0),celdaX(c?limpio(c):"",11)]);continue;}
   if(e.matches(".pod")){var ps=e.children,fp=[];for(j=0;j<ps.length;j++)fp.push(celdaX(limpio(ps[j]),j?11:1));F.push(fp);continue;}
-  var t=limpio(e);if(!t)continue;
+  var t=conInt(e);if(!t)continue;
   if(tg==="H1"){F.push([{t:t,s:6}]);}
   else if(tg==="H2"){F.push([]);F.push([{t:t,s:6}]);}
   else if(tg==="H3"||tg==="SUMMARY"||tg==="FIGCAPTION"){F.push([]);F.push([{t:t,s:1}]);}
@@ -832,7 +843,7 @@ function ordenar(th){var cab=th.parentNode,t=cab.closest("table"),tb=t.tBodies[0
   rows.forEach(function(r,i){if(posic(r)===ref){var c=celdaEn(r,pos);seg.push({r:r,i:i,k:claveOrden(c?limpio(c):"")});}else{cerrar();out.push(r);}});cerrar();rows=out;}
  rows.forEach(function(r){tb.appendChild(r);});plegar(t);sombras();}
 function filtrar(inp){var f=inp.parentNode,tw=f.nextElementSibling,t=tw&&tw.querySelector("table");if(!t||!t.tHead)return;var ref=posic(t.tHead.rows[0]),q=norm(inp.value),ws=q?q.split(" "):[],rs=t.tBodies[0].rows,n=0,v=0,i;
- for(i=0;i<rs.length;i++){if(posic(rs[i])!==ref)continue;n++;var tx=norm(rs[i].textContent),ok=ws.every(function(w){return tx.indexOf(w)>=0;});rs[i].hidden=!ok;if(ok)v++;}
+ for(i=0;i<rs.length;i++){if(posic(rs[i])!==ref)continue;n++;var tx=norm(rs[i].textContent+" "+Array.prototype.map.call(rs[i].querySelectorAll("[data-int]"),function(x){return x.getAttribute("data-int");}).join(" ")),ok=ws.every(function(w){return tx.indexOf(w)>=0;});rs[i].hidden=!ok;if(ok)v++;}
  f.lastChild.textContent=q?v+" de "+n+" filas":"";plegar(t);sombras();}
 document.addEventListener("input",function(ev){var t=ev.target;if(t&&t.parentNode&&t.parentNode.classList&&t.parentNode.classList.contains("filt"))filtrar(t);});
 
@@ -876,7 +887,7 @@ function novedades(){var i,k;
 
 // ── Buscador ──
 function indice(){if(IDX)return IDX;IDX=[];var aps=cont.querySelectorAll(".apartado"),i,j;
- for(i=0;i<aps.length;i++){var nm=nombreAp(aps[i]),rs=aps[i].querySelectorAll("tbody tr,summary");for(j=0;j<rs.length;j++){var t=rs[j].tagName==="TR"?Array.prototype.map.call(rs[j].cells,limpio).filter(function(x){return x;}).join(" · "):limpio(rs[j]);if(t)IDX.push({a:aps[i],n:nm,e:rs[j],t:t,k:norm(t)});}}return IDX;}
+ for(i=0;i<aps.length;i++){var nm=nombreAp(aps[i]),rs=aps[i].querySelectorAll("tbody tr,summary");for(j=0;j<rs.length;j++){var t=rs[j].tagName==="TR"?Array.prototype.map.call(rs[j].cells,conInt).filter(function(x){return x;}).join(" · "):conInt(rs[j]);if(t)IDX.push({a:aps[i],n:nm,e:rs[j],t:t,k:norm(t)});}}return IDX;}
 function recorte(t,k,q){var p=k.indexOf(q),ok=t.length===k.length,a=Math.max(0,p-40),b=Math.min(t.length,a+130),s=t.slice(a,b);
  if(!ok)return esc((a?"…":"")+s);var r=p-a;return(a?"…":"")+esc(s.slice(0,r))+"<mark>"+esc(s.slice(r,r+q.length))+"</mark>"+esc(s.slice(r+q.length))+(b<t.length?"…":"");}
 function buscar(){var q=norm($("bus").value),res=$("bus-res");HALL=[];if(q.length<2){res.hidden=true;res.innerHTML="";return;}
@@ -897,6 +908,30 @@ $("bus").addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.prevent
 $("bus").addEventListener("focus",function(){if($("bus-res").innerHTML)$("bus-res").hidden=false;});
 $("bus-btn").addEventListener("click",function(ev){ev.stopPropagation();barraBus($("bus-barra").hidden);});
 
+// ── Interno de cada unidad (pedido de Ivo, 10/12/2026: en las oficinas se manejan con patente y número de interno) ──
+// La lista Interno ↔ Patente se carga en Administración y viaja cifrada en las cajas «flota_combustible» y «flota_gastos»
+// (con la llave de cada informe): el sitio público no la muestra. Al lado de cada patente se ve su interno, y al lado de
+// cada interno su patente, salvo que la fila ya tenga los dos. Es de pantalla: no cambia el texto de las celdas.
+function flotaPat(t){return String(t||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+function flotaInt(t){t=String(t||"").replace(/\s+/g," ").trim();return unidadDe(t)||t.toUpperCase();}
+function flotaMapa(l){var u={};(l||[]).forEach(function(x){u[x[1]]=x[0];});return u;}
+function flotaUsar(u){var p={},i={},k;for(k in (u||{})){p[k]=u[k];i[u[k]]=k;}FLOTA={p:p,i:i};IDX=null;
+ marcarInt(cont);Array.prototype.forEach.call(cont.querySelectorAll(".apartado"),function(a){a.setAttribute("data-fl","1");});
+ if(!$("ficha").hidden)marcarInt($("ficha-c"));}
+function flotaIniciar(id,llave){var c=LYSI.cajas&&LYSI.cajas["flota_"+id];if(!c)return;
+ abrir(c,llave).then(function(t){if(!CLAVE||CLAVE.k!==llave)return;flotaUsar((JSON.parse(t)||{}).u);}).catch(function(){/* sin internos: el informe se lee igual */});}
+function otroDe(u){return FLOTA&&u?(FLOTA.p[u]||FLOTA.i[u]||null):null;}
+function marcarInt(root){if(!FLOTA||!root)return;var rs=root.querySelectorAll("tbody tr"),i,k;
+ for(i=0;i<rs.length;i++){var cs=rs[i].cells,us={},cand=[];
+  for(k=0;k<cs.length;k++){var c=cs[k];if(c.classList.contains("acn-col")||c.textContent.length>60)continue;var el=c,u=unidadDe(limpio(c));
+   if(!u){var b=c.querySelector("b");if(b){u=unidadDe(limpio(b));el=b;}}
+   if(u){us[u]=1;cand.push([el,u]);}}
+  cand.forEach(function(x){var o=otroDe(x[1]);if(o&&!us[o])x[0].setAttribute("data-int",o);});}
+ Array.prototype.forEach.call(root.querySelectorAll("summary b"),function(b){var u=unidadDe(limpio(b)),o=otroDe(u);if(o&&limpio(b.parentNode).toUpperCase().indexOf(o)<0)b.setAttribute("data-int",o);});}
+// Texto de un elemento con el interno al lado de la unidad (buscador, Excel).
+function conInt(el){var t=limpio(el),xs=[];if(el.hasAttribute&&el.hasAttribute("data-int"))xs.push(el);if(el.querySelectorAll)Array.prototype.push.apply(xs,el.querySelectorAll("[data-int]"));
+ xs.forEach(function(x){var u=limpio(x),o=x.getAttribute("data-int"),p=u?t.indexOf(u):-1;t=p>=0?t.slice(0,p+u.length)+" · "+o+t.slice(p+u.length):t+" · "+o;});return t;}
+
 // ── Ficha por unidad ──
 function docDe(v){if(!v.d){v.d=document.createElement("div");v.d.innerHTML=v.h;}return v.d;}
 function mapaUnidades(root,M){var rs=root.querySelectorAll("tbody tr"),i,k;for(i=0;i<rs.length;i++){var p=null,n=null,cs=rs[i].cells;if(cs.length<2)continue;
@@ -911,7 +946,7 @@ function recolectar(root,claves,rep,G,ord){var aps=root.querySelectorAll(".apart
     if(G[sig].rows.length<400)G[sig].rows.push({n:nm,r:tb.rows[r],s:sm?limpio(sm).split(" · ")[0]:""});}}}}
 function abrirFicha(u){var M={},claves={},G={},ord=[],otros=[],faltan=[],k,act=CLAVE&&CLAVE.id;
  mapaUnidades(cont,M);for(k in VISTOS)if(k!==act)mapaUnidades(docDe(VISTOS[k]),M);
- claves[u]=1;if(M[u])claves[M[u]]=1;
+ claves[u]=1;if(M[u])claves[M[u]]=1;var ot=otroDe(u);if(ot)claves[ot]=1;
  recolectar(cont,claves,$("donde").textContent,G,ord);
  for(k in VISTOS)if(k!==act){recolectar(docDe(VISTOS[k]),claves,VISTOS[k].n,G,ord);otros.push(VISTOS[k].n);}
  Array.prototype.forEach.call(document.querySelectorAll("[data-caja]"),function(f){var id=f.getAttribute("data-caja");if(id!==act&&!VISTOS[id]&&LYSI.cajas&&LYSI.cajas[id])faltan.push(f.getAttribute("data-nombre"));});
@@ -921,8 +956,8 @@ function abrirFicha(u){var M={},claves={},G={},ord=[],otros=[],faltan=[],k,act=C
   g.rows.forEach(function(x){h+='<tr><td class="l">'+esc(x.n)+"</td>"+(g.sm?'<td class="l">'+esc(x.s)+"</td>":"")+x.r.innerHTML+"</tr>";});h+="</tbody></table></div>";});
  if(!tot)h+='<p class="nota">No hay filas de esta unidad en lo que está cargado.</p>';
  if(faltan.length)h+='<p class="nota">Para ver acá también lo de «'+esc(faltan.join("» y «"))+'» sobre esta unidad, entrá una vez a ese reporte con su contraseña y volvé: queda disponible hasta que cierres o recargues la página.</p>';
- $("ficha-t").textContent="Unidad "+u+(M[u]?" · "+M[u]:"");$("ficha-c").innerHTML=(ACN?'<div id="ficha-acn"></div>':"")+h;
- Array.prototype.forEach.call($("ficha-c").querySelectorAll(".acn-col"),function(x){x.remove();});if(ACN){ACN_F=claves;acnFicha();acnRefrescar();}var f=$("ficha");f.hidden=false;f.querySelector(".fi").scrollTop=0;document.body.style.overflow="hidden";enfocar($("ficha-x"));}
+ $("ficha-t").textContent="Unidad "+u+((ot||M[u])?" · "+(ot||M[u]):"");$("ficha-c").innerHTML=(ACN?'<div id="ficha-acn"></div>':"")+h;
+ Array.prototype.forEach.call($("ficha-c").querySelectorAll(".acn-col"),function(x){x.remove();});marcarInt($("ficha-c"));if(ACN){ACN_F=claves;acnFicha();acnRefrescar();}var f=$("ficha");f.hidden=false;f.querySelector(".fi").scrollTop=0;document.body.style.overflow="hidden";enfocar($("ficha-x"));}
 // Dentro de un mes de Combustible, tocar una patente lleva a su bloque en «Historial de cargas» de ese mes.
 // Fuera de un mes (evaluación anual, mantenimiento, acciones) o si la unidad no tiene bloque, se abre la ficha.
 function irHist(td,u){var ap=td.closest(".apartado");if(!ap||!(/^m\d{6}$/.test(ap.id)||ap.id==="ral"))return false;
@@ -981,7 +1016,7 @@ function acnGuardar(fn){var a=ACN;
  var pr=a.cola.then(function(){return intento(1);});a.cola=pr.catch(function(){});return pr;}
 function acnYo(x,campo){x[campo+"_por"]=ACN.mail;x[campo+"_en"]=new Date().toISOString();}
 function acnDe(items,id){return items.filter(function(x){return x.id===id;})[0];}
-function acnClaves(u){var c={};c[u]=1;if(ACN.mapa[u])c[ACN.mapa[u]]=1;return c;}
+function acnClaves(u){var c={},o=otroDe(u);c[u]=1;if(ACN.mapa[u])c[ACN.mapa[u]]=1;if(o)c[o]=1;return c;}
 function acnMes(m){return MESES[Number(m.slice(5))]+" "+m.slice(0,4);}
 function acnFecha(s){var d=new Date(s);return s&&!isNaN(d)?("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear():"";}
 function acnNombre(m){m=String(m||"");return m.split("@")[0]||"sin firma";}
@@ -1027,7 +1062,7 @@ function acnHoja(forzar){var a=ACN,el=$("acn-lista");if(!a||!el||(!forzar&&el.qu
   var gp=cuenta(g,"pendiente"),gs=cuenta(g,"seguimiento"),gh=cuenta(g,"hecha");
   h+="<section><h2>"+esc(acnCap(acnMes(m)))+"</h2><p class=\"nota\">"+gp+(gp===1?" pendiente":" pendientes")+" · "+gs+" en seguimiento · "+gh+(gh===1?" hecha":" hechas")+'</p><div class="tw"><table><thead><tr><th class="l">Unidad o chofer</th><th class="l">Acción</th></tr></thead><tbody>'
    +g.map(function(x){return "<tr>"+(acnCh(x)?'<td class="l"><b>'+esc(x.chofer)+'</b><span class="acn-tipo">Chofer</span></td>':'<td class="l un"><b>'+esc(x.unidad)+"</b></td>")+'<td class="l acn-txt">'+acnItem(x,false)+"</td></tr>";}).join("")+"</tbody></table></div></section>";});
- el.innerHTML=h;}
+ el.innerHTML=h;marcarInt(el);}
 function acnCap(t){return t.charAt(0).toUpperCase()+t.slice(1);}
 function acnFicha(){var el=$("ficha-acn");if(!el||!ACN_F||el.querySelector(".acn-ed"))return;var a=ACN,xs=a.items.filter(function(x){return !acnCh(x)&&ACN_F[x.unidad];}),pen=[],por={},ms=[],h;
  xs.forEach(function(x){if(x.estado!=="hecha")pen.push(x);else{if(!por[x.mes]){por[x.mes]=[];ms.push(x.mes);}por[x.mes].push(x);}});
@@ -1101,7 +1136,7 @@ var ADM=null,RES=null,SUCIO=false,MES=null,PYO=null,GAS=[];
 function sucio(v){SUCIO=v;$("sucio").hidden=!v;if(ADM)pintarLlaveComb();}
 window.addEventListener("beforeunload",function(ev){if(SUCIO){ev.preventDefault();ev.returnValue="";}});
 puerta($("pw-admin"),$("btn-admin"),$("msj-admin"),function(pw){
- return abrir(LYSI.admin,pw).then(function(txt){ADM=JSON.parse(txt);return abrirBaseComb();}).then(function(){ADM.fuentes=ADM.fuentes||{};ADM.ajustes=ADM.ajustes||{};ADM.importados=ADM.importados||{};ADM.claves=ADM.claves||{};ADM.claves.admin=pw;CC_PUB=ADM.claves.combustible;abrirAdm();});});
+ var cajaAdm=JSON.stringify(LYSI.admin);return abrir(LYSI.admin,pw).then(function(txt){ADM=JSON.parse(txt);ADM_CAJA=cajaAdm;return abrirBaseComb();}).then(function(){ADM.fuentes=ADM.fuentes||{};ADM.ajustes=ADM.ajustes||{};ADM.importados=ADM.importados||{};ADM.claves=ADM.claves||{};ADM.claves.admin=pw;CC_PUB=ADM.claves.combustible;abrirAdm();});});
 // Fuentes de Combustible (archivos de cada mes, decisiones, importados y ralentí semanal): viven en la caja «comb_base»,
 // cifrada con ADM.comb_carga.kb, y no en la de administración. Así la llave de carga (kb + maestra de Combustible) alcanza
 // para sumar una semana o un mes sin la contraseña de administración (motor/carga.py hace lo mismo en Python).
@@ -1139,7 +1174,7 @@ $("us-tabla").addEventListener("click",function(ev){var b=ev.target.closest&&ev.
 function abrirAdm(){actividad();acceso.hidden=true;app.hidden=true;adm.hidden=false;pintarUs();$("cl-comb").value=ADM.claves.combustible||"";$("cl-adm").value=ADM.claves.admin||"";$("cl-gas").value=ADM.claves.gastos||"";$("cl-vel").value=ADM.claves.velocidades||"";pintarFz();VELA.arch=null;VELA.res=null;$("vel-arch").value="";$("vel-res").hidden=true;$("vel-estado").innerHTML="";pintarVelAdm();GAS=[];$("gas-arch").value="";pintarGas();$("ver-previa-g").disabled=true;
  var hoy=new Date(),y0=hoy.getFullYear(),ys={},k,sel=$("anio"),o="";ys[y0]=1;for(k in ADM.fuentes)ys[k.slice(0,4)]=1;ys[y0-1]=1;
  Object.keys(ys).sort().forEach(function(y){o+='<option value="'+y+'"'+(String(y)===String(y0)?" selected":"")+">"+y+"</option>";});sel.innerHTML=o;
- MES=null;$("panel").hidden=true;pintarMeses();pintarDestino();$("gh-estado").innerHTML="";$("copia").disabled=!LYSI.cajas;$("proc-estado").innerHTML="";$("proc-res").innerHTML="";$("pub-estado").innerHTML="";$("ver-previa").disabled=true;$("publicar").disabled=true;sucio(false);window.scrollTo(0,0);medir();}
+ MES=null;$("panel").hidden=true;pintarMeses();pintarDestino();pintarFlota();$("fl-estado").innerHTML="";$("gh-estado").innerHTML="";$("copia").disabled=!LYSI.cajas;$("proc-estado").innerHTML="";$("proc-res").innerHTML="";$("pub-estado").innerHTML="";$("ver-previa").disabled=true;$("publicar").disabled=true;sucio(false);window.scrollTo(0,0);medir();}
 function volverAdm(){app.hidden=true;adm.hidden=false;$("previa").hidden=true;cont.innerHTML="";window.scrollTo(0,0);medir();}
 $("volver-adm").addEventListener("click",volverAdm);
 $("salir-adm").addEventListener("click",function(){if(SUCIO&&!window.confirm("Hay cambios sin publicar. Si cerrás, se pierden. ¿Cerrar igual?"))return;sucio(false);cerrarTodo();});
@@ -1255,6 +1290,44 @@ $("gh-probar").addEventListener("click",function(){var el=$("gh-estado"),g={o:$(
    if(!(j.permissions&&j.permissions.push)){estado(el,"El token entra al repositorio pero no puede escribir. Tiene que tener permiso de escritura sobre el contenido.","err");return;}
    ADM.github=g;sucio(true);pintarDestino();estado(el,"Conexión correcta con "+esc(j.full_name)+" ("+(j.private?"privado":"público")+"). Queda guardada al publicar.");});})
   .catch(function(e){estado(el,"No se pudo conectar con GitHub: "+esc(String(e&&e.message||e)),"err");});});
+// Lista Interno ↔ Patente: ADM.flota = {v:1, l:[[interno, patente], …], en, por}. Ver «Interno de cada unidad».
+function flotaLeer(txt){var l=[],mal=[],vp={},vi={};
+ String(txt||"").replace(/ /g," ").split(/\r?\n/).forEach(function(ln,n){if(!ln.trim())return;var a=null,b=null,m;
+  if(ln.indexOf("\t")>=0){var ps=ln.split("\t").map(function(x){return x.trim();}).filter(function(x){return x;});if(ps.length>=2){a=ps[0];b=ps[ps.length-1];}}
+  else if((m=/^(.*\S)\s+([A-Za-z]{2}\s?\d{3}\s?[A-Za-z]{2}|[A-Za-z]{3}\s?\d{3})\s*$/.exec(ln))){a=m[1];b=m[2];}
+  if(a===null){mal.push("renglón "+(n+1)+": «"+ln.trim()+"»");return;}
+  if(/^interno$/i.test(a)&&/^patente$/i.test(b))return;
+  if(RE_PAT.test(flotaPat(a))&&!RE_PAT.test(flotaPat(b))){var x=a;a=b;b=x;}
+  var p=flotaPat(b),i=flotaInt(a);
+  if(!RE_PAT.test(p)){mal.push("renglón "+(n+1)+": «"+b+"» no es una patente");return;}
+  if(vp[p]){mal.push("renglón "+(n+1)+": la patente "+p+" está repetida");return;}
+  if(vi[i]){mal.push("renglón "+(n+1)+": el interno "+i+" está repetido");return;}
+  vp[p]=1;vi[i]=1;l.push([i,p]);});
+ return {l:l,mal:mal};}
+function pintarFlota(){var f=ADM.flota,n=f&&f.l?f.l.length:0;
+ $("fl-txt").value=n?"Interno\tPatente\n"+f.l.map(function(x){return x[0]+"\t"+x[1];}).join("\n"):"";
+ $("fl-nota").textContent=n?n+" unidades"+(f.en?", actualizada el "+acnFecha(f.en):"")+". En los informes de combustible y de mantenimiento se ve el interno al lado de cada patente (y la patente al lado de cada interno). La lista viaja cifrada con la llave de cada informe.":"Todavía no hay lista. Con ella, los informes de combustible y de mantenimiento muestran el interno al lado de cada patente.";}
+// Con la lista guardada, la publica sola: solo cambia la caja de Administración y las dos cajas de la lista, con las
+// llaves vigentes. Lee datos.json de GitHub en el momento (no lo que se abrió) para no pisar una carga posterior.
+function flotaSellar(ks){var u=flotaMapa(ADM.flota&&ADM.flota.l),out={},hay=Object.keys(u).length;
+ return ["combustible","gastos"].reduce(function(pr,id){return pr.then(function(){if(!hay||!ks[id])return;return cifrar(JSON.stringify({v:1,u:u}),ks[id]).then(function(c){out[id]=c;});});},Promise.resolve()).then(function(){return out;});}
+function publicarFlota(){var el=$("fl-estado"),g=gh(),r=flotaLeer($("fl-txt").value),antes=SUCIO;
+ if(r.mal.length){estado(el,"No se guardó. Revisá "+(r.mal.length===1?"este renglón":"estos renglones")+": "+esc(r.mal.slice(0,8).join("; "))+(r.mal.length>8?" (y "+(r.mal.length-8)+" más)":"")+".","err");return;}
+ ADM.flota=r.l.length?{v:1,l:r.l,en:new Date().toISOString()}:null;if(!ADM.flota)delete ADM.flota;pintarFlota();
+ if(!g||antes||!LYSI.cajas){sucio(true);estado(el,"Lista guardada ("+r.l.length+" unidades). "+(antes?"Hay otros cambios sin publicar: se publica todo junto con «Publicar».":"Se publica con «Publicar»."),"av");return;}
+ var ruta=g.p||"datos.json",sha=null,b=$("fl-pub");b.disabled=true;estado(el,"Publicando la lista…");
+ ghApi(g,"/contents/"+ruta+"?t="+Date.now(),{cache:"no-store"}).then(function(x){if(!x.ok)throw new Error("GitHub ("+x.status+")");return x.json();})
+  .then(function(j){sha=j.sha;return ghApi(g,"/git/blobs/"+j.sha,{cache:"no-store"});}).then(function(x){if(!x.ok)throw new Error("GitHub ("+x.status+")");return x.json();})
+  .then(function(bl){var d=JSON.parse(new TextDecoder().decode(b64(bl.content.replace(/\s/g,""))));
+   if(JSON.stringify(d.admin)!==ADM_CAJA)throw new Error("cambio");
+   var nuevo={},k;for(k in d)nuevo[k]=d[k];nuevo.cajas={};for(k in (d.cajas||{}))nuevo.cajas[k]=d.cajas[k];
+   var ks={};["combustible","gastos"].forEach(function(id){if(nuevo.cajas[id])ks[id]=llaveVieja(id,nuevo.cajas[id]);});
+   return flotaSellar(ks).then(function(f){["combustible","gastos"].forEach(function(id){if(f[id])nuevo.cajas["flota_"+id]=f[id];else delete nuevo.cajas["flota_"+id];});return cifrar(admTexto(),ADM.claves.admin);})
+    .then(function(c2){nuevo.admin=c2;return ghApi(g,"/contents/"+ruta,{method:"PUT",body:JSON.stringify({message:"Internos de la flota ("+r.l.length+" unidades)",content:a64(utf8(JSON.stringify(nuevo))),sha:sha})});})
+    .then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error("GitHub ("+x.status+"): "+(j.message||""));if(LYSI.remoto)nuevo.remoto=LYSI.remoto;LYSI=nuevo;window.LYSI=nuevo;ADM_CAJA=JSON.stringify(nuevo.admin);});});})
+  .then(function(){b.disabled=false;sucio(false);estado(el,"Publicada: "+r.l.length+" unidades. En uno o dos minutos se ve en los informes (hay que volver a entrar).");},
+   function(e){b.disabled=false;sucio(true);estado(el,e&&e.message==="cambio"?"La lista quedó guardada, pero alguien publicó cambios de Administración después de que entraste: se publica con «Publicar», o cerrá y volvé a entrar a Administración y guardala de nuevo.":"La lista quedó guardada pero no se pudo publicar ("+esc(String(e&&e.message||e))+"). Se publica con «Publicar».","err");});}
+$("fl-pub").addEventListener("click",publicarFlota);
 $("ac-probar").addEventListener("click",function(){var el=$("ac-estado"),ant=ADM.acciones||{},g={o:$("ac-o").value.trim(),r:$("ac-r").value.trim(),t:$("ac-t").value.trim(),k:ant.k||a64(azar(64))},pub=ADM.github||{};
  if(!g.o&&!g.r&&!g.t){if(ADM.acciones){ADM.acciones=null;sucio(true);}pintarDestino();estado(el,"Sin conexión: al publicar, el informe deja de mostrar la columna Acciones. Las acciones ya guardadas siguen en el repositorio.","av");return;}
  if(!g.o||!g.r||!g.t){estado(el,"Completá cuenta, repositorio y token.","err");return;}
@@ -1335,11 +1408,11 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
    if(!ok1||!ok2||!ok3){estado(el,"Hay mails habilitados pero ninguno puede entrar al "+(!ok1?"Informe de combustible":!ok2?"Informe de mantenimiento":"Informe de velocidades (control)")+": agregá al menos uno o quitá todos para volver al acceso solo con contraseña.","err");$("publicar").disabled=false;return;}}
   var ROTA_C=rotaComb(cc);NUEVAS={};if(!conMails()){delete ADM.usuarios;}else if(!ROTA_C)NUEVAS.combustible=ADM.maestras.combustible;
   ADM.comb_carga=ADM.comb_carga||{};if(ROTA_C||!ADM.comb_carga.kb)ADM.comb_carga.kb=a64(azar(64));var CBASE=null;
-  var ORIG=null,CACC=null;
+  var ORIG=null,CACC=null,CFL={};
   originalesNuevos(cg).then(function(o){ORIG=o;return cajaGastos(cg);}).then(function(cgx){ADM.claves.combustible=cc;ADM.claves.admin=ca;if(hayG)ADM.claves.gastos=cg;
-   return cifrar(RES.html,llaveDe("combustible",cc)).then(function(c1){return (ADM.acciones?cifrar(JSON.stringify(ADM.acciones),llaveDe("combustible",cc)):Promise.resolve(null)).then(function(cx){CACC=cx;return c1;});}).then(function(c1){
+   return cifrar(RES.html,llaveDe("combustible",cc)).then(function(c1){return (ADM.acciones?cifrar(JSON.stringify(ADM.acciones),llaveDe("combustible",cc)):Promise.resolve(null)).then(function(cx){CACC=cx;return c1;});}).then(function(c1){return flotaSellar({combustible:llaveDe("combustible",cc),gastos:cgx?llaveDe("gastos",cg):null}).then(function(f){CFL=f;return c1;});}).then(function(c1){
     var acc={},VS=null;return (conMails()?accesos("combustible",cc).then(function(a){acc.combustible=a;return hayG&&cgx?accesos("gastos",cg).then(function(b){acc.gastos=b;}):null;}):Promise.resolve()).then(function(){return hayV?velSellar(cv):null;}).then(function(vs){VS=vs;if(vs){ADM.claves.velocidades=cv;ADM.maestras=ADM.maestras||{};ADM.maestras.velocidades=vs.maestras.velocidades;ADM.maestras.vel_descargos=vs.maestras.vel_descargos;acc.velocidades=vs.accesos.velocidades;acc.vel_descargos=vs.accesos.vel_descargos;}if(conMails())fijarMaestras();else delete ADM.maestras;return cifrar(baseTexto(),b64(ADM.comb_carga.kb),true);}).then(function(cb){CBASE=cb;return cifrar(admTexto(),ca);}).then(function(c2){
-    var cajas={},k;for(k in (LYSI.cajas||{}))cajas[k]=LYSI.cajas[k];cajas.combustible=c1;cajas.comb_base=CBASE;if(cgx)cajas.gastos=cgx;if(CACC)cajas.acciones=CACC;else delete cajas.acciones;if(VS){cajas.velocidades=VS.cajas.velocidades;cajas.vel_descargos=VS.cajas.vel_descargos;}
+    var cajas={},k;for(k in (LYSI.cajas||{}))cajas[k]=LYSI.cajas[k];cajas.combustible=c1;cajas.comb_base=CBASE;if(cgx)cajas.gastos=cgx;if(CACC)cajas.acciones=CACC;else delete cajas.acciones;["combustible","gastos"].forEach(function(id){if(CFL[id])cajas["flota_"+id]=CFL[id];else delete cajas["flota_"+id];});if(VS){cajas.velocidades=VS.cajas.velocidades;cajas.vel_descargos=VS.cajas.vel_descargos;}
     var nuevo={v:conMails()?3:2,iter:ITER_APP,pyodide:LYSI.pyodide,cajas:cajas,admin:c2,info:{meses:RES.meses.map(function(m){return m.nombre;}),ids:RES.meses.filter(function(m){return !m.importado;}).map(function(m){return m.id;}),generado:RES.generado,reglas:RES.reglas}};
     if(hayV&&LYSI.info&&LYSI.info.velocidades)nuevo.info.velocidades=LYSI.info.velocidades;
     var rids=(RES.ralenti&&RES.ralenti.ids)||[];if(rids.length)nuevo.info.ralenti={semanas:rids,ultima:rids[rids.length-1],generado:RES.generado};
@@ -1348,7 +1421,7 @@ function publicar(){var el=$("pub-estado"),cc=$("cl-comb").value.trim(),ca=$("cl
      if(quedan.length)nuevo.info.gastos_orig=quedan;else delete nuevo.info.gastos_orig;if(!Object.keys(ORIG).length)ORIG=null;
      AVISO=" Aviso: los Excel originales del Informe de mantenimiento ("+sin.join(", ")+") no se pudieron abrir con la contraseña guardada y quedaron fuera; para volver a ofrecerlos hay que cargarlos de nuevo con cargar_gastos.py.";}
     if(conMails())nuevo.accesos=acc;if(LYSI.remoto)nuevo.remoto=LYSI.remoto;var g=gh();
-    function hecho(txt){LYSI=nuevo;CC_PUB=cc;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);pintarVelAdm();$("publicar").disabled=false;$("copia").disabled=false;pintarLlaveComb();estado(el,txt+(VS&&VS.rota?" Cambió la contraseña del Informe de velocidades: bajá la llave de carga nueva (sección Informe de velocidades).":"")+(ROTA_C&&conMails()?" Cambió la llave de Combustible: bajá la llave de carga nueva (botón de arriba).":""));}
+    function hecho(txt){LYSI=nuevo;ADM_CAJA=JSON.stringify(nuevo.admin);CC_PUB=cc;window.LYSI=nuevo;pintarInfo();pintarGastos();pintarMeses();GAS=[];$("gas-arch").value="";pintarGas();sucio(false);pintarVelAdm();$("publicar").disabled=false;$("copia").disabled=false;pintarLlaveComb();estado(el,txt+(VS&&VS.rota?" Cambió la contraseña del Informe de velocidades: bajá la llave de carga nueva (sección Informe de velocidades).":"")+(ROTA_C&&conMails()?" Cambió la llave de Combustible: bajá la llave de carga nueva (botón de arriba).":""));}
     if(g){estado(el,"Subiendo al sitio…");return subirGitHub(g,nuevo,ORIG).then(function(){hecho("Publicado en el sitio. En uno o dos minutos lo ve todo el que entre al link."+AVISO);});}
     return guardarArchivo(archivoCompleto(nuevo)).then(function(como){
      hecho((como==="guardado"?"Publicado y guardado.":"Publicado. El archivo nuevo quedó en Descargas como LYSI_Reportes.html.")+" Reemplazá con ese archivo el que abren todos; el anterior queda desactualizado."+AVISO);});});});})

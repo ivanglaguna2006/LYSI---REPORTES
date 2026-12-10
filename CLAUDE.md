@@ -310,6 +310,25 @@ En «Consumo por unidad vs ideal» y en «Choferes» de cada mes hay una columna
 - Cada escritura relee el archivo antes de guardar: si no abre no lo pisa, y si dos personas guardan a la vez reintenta sobre lo nuevo. La versión anterior queda en el historial del repositorio privado.
 - Dar de baja a alguien de Combustible también implica **cambiar este token**, porque pudo quedárselo. Si el token vence, la app avisa y se carga uno nuevo en Administración.
 
+## Interno al lado de la patente (pedido de Ivo, 10/12/2026)
+
+En las oficinas se manejan con patente y número de interno: en los informes de combustible y de mantenimiento, al lado de
+cada patente se ve su interno (y al lado de cada interno, su patente), salvo que la fila ya muestre los dos.
+
+- **La lista** (Interno ↔ Patente, 188 unidades al 10/12/2026, incluye autos como AGILE, LOGAN, POLO, VW TIGUAN y PARTICULAR)
+  se pega desde Excel en Administración → «Internos de la flota» y vive en `adm["flota"] = {v, l: [[interno, patente], …], en}`.
+  Los internos se normalizan como `unidadDe` («Tr  160» → «TR 160», «T055» → «T 055», «Tk 043» → «TK 043»); las patentes,
+  sin espacios. Patente o interno repetidos, o un renglón sin patente, frenan el guardado.
+- **No es pública**: viaja en `cajas.flota_combustible` y `cajas.flota_gastos`, cifradas con la llave vigente de cada informe
+  (`P.sellar_flota` en Python, `flotaSellar` en la app). Se re-sellan en cada `sellar()`/`publicar()`; la llave de carga de
+  Combustible no rota la maestra, así que no las toca. «Guardar y publicar la lista» publica solo la lista (caja admin + las dos
+  cajas, con las llaves vigentes), leyendo `datos.json` de GitHub en el momento (`/git/blobs`) y sin publicar si la caja admin
+  cambió desde que se entró a Administración; si hay otros cambios sin publicar, la lista sale con «Publicar».
+- **En pantalla** (`marcarInt`, `otroDe`, `conInt` en `motor/app.py`): atributo `data-int` en la celda (o en el `<b>` de la
+  celda o del `summary`) y el interno se dibuja con `::after`, así el texto de la celda no cambia (orden, ficha, clics y
+  `unidadDe` siguen igual). El buscador, el filtro de las tablas, el Excel («AE621GH · TR 226») y el título de la ficha lo
+  incluyen; la ficha de una unidad junta también las filas por su interno. Velocidades no lleva la lista: su Movil ya trae los dos.
+
 ## Llave de carga de Combustible (pedido de Ivo, 09/12/2026)
 
 Para que la carga semanal de ralentí y la del mes corran como tarea programada sin la contraseña de administración.

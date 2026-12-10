@@ -177,6 +177,19 @@ def sellar_acciones(nuevo, adm, llave):
         nuevo["cajas"].pop("acciones", None)
 
 
+def sellar_flota(nuevo, adm, reporte, llave):
+    """Lista Interno ↔ Patente (adm["flota"]["l"] = [[interno, patente], …], se carga en Administración): viaja en
+    «flota_<reporte>» cifrada con la llave vigente de ese informe, para que la app muestre el interno al lado de la patente.
+    Hay que re-sellarla cada vez que esa llave cambia (Mantenimiento rota en cada publicación)."""
+    if reporte not in ("combustible", "gastos"):
+        return
+    lista = (adm.get("flota") or {}).get("l") or []
+    if lista:
+        nuevo["cajas"]["flota_" + reporte] = cifrar(json.dumps({"v": 1, "u": {p: i for i, p in lista}}), llave)
+    else:
+        nuevo["cajas"].pop("flota_" + reporte, None)
+
+
 def sellar(nuevo, adm, reporte, texto, z=False, rotar=True):
     """Cifra el contenido de un reporte y arma sus accesos. Devuelve la clave maestra usada (bytes) o None en modo antiguo.
     rotar=False reusa la maestra vigente si la hay (Combustible: ver motor/carga.py, así la llave de carga sigue sirviendo)."""
@@ -187,6 +200,7 @@ def sellar(nuevo, adm, reporte, texto, z=False, rotar=True):
         nuevo["cajas"][reporte] = cifrar(texto, adm["claves"][reporte], z)
         if reporte == "combustible":
             sellar_acciones(nuevo, adm, adm["claves"][reporte])
+        sellar_flota(nuevo, adm, reporte, adm["claves"][reporte])
         nuevo.pop("accesos", None)
         nuevo["v"] = 2
         return None
@@ -194,6 +208,7 @@ def sellar(nuevo, adm, reporte, texto, z=False, rotar=True):
     nuevo["cajas"][reporte] = cifrar(texto, k, z)
     if reporte == "combustible":
         sellar_acciones(nuevo, adm, k)
+    sellar_flota(nuevo, adm, reporte, k)
     acc = accesos(adm, reporte)
     if not acc:
         raise ValueError("no hay ningún mail habilitado para %s: nadie podría entrar. Habilitalos desde Administración en la app." % reporte)
