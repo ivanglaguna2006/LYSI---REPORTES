@@ -4,7 +4,7 @@ Este repositorio aloja la app de reportes de LYSI (GitHub Pages):
 https://ivanglaguna2006.github.io/LYSI---REPORTES/
 
 - `index.html`: la app (pantalla de acceso, consulta y Administración). No tiene datos.
-- La pantalla de inicio tiene una **hoja por área** (pestañas bajo el título). Hoy hay una sola, «Administración y control», con el Informe de combustible, el Informe de mantenimiento, el Informe de velocidades y, en «Herramientas», el procesador de Declaraciones RENPRE y la Circulación nocturna. Para sumar un área se agrega una entrada en `AREAS` (`motor/app.py`) y se regenera `index.html`; las tarjetas de reporte conservan sus ids porque el JavaScript los usa tal cual.
+- La pantalla de inicio tiene una **hoja por área** (pestañas bajo el título): «Administración y control», con el Informe de combustible, el Informe de mantenimiento, el Informe de velocidades y, en «Herramientas», el procesador de Declaraciones RENPRE y la Circulación nocturna; y «Taller y mantenimiento» (desde el 11/12/2026), con la herramienta «Uso de gomería». Para sumar un área se agrega una entrada en `AREAS` (`motor/app.py`) y se regenera `index.html`; las tarjetas de reporte conservan sus ids porque el JavaScript los usa tal cual.
 - `originales.json`: los dos Excel del Informe de mantenimiento, **cifrados**; lo escribe `cargar_gastos.py`. La app lo baja solo cuando alguien pide el Excel original.
 - `datos.json`: los reportes y los archivos fuente, **cifrados**. Nunca editarlo a mano ni reemplazarlo por otra cosa: la app deja de abrir.
 - `motor/`: el código de cálculo (reglas del Prompt Maestro v4.7). Es el mismo que la app lleva adentro.
@@ -18,6 +18,7 @@ https://ivanglaguna2006.github.io/LYSI---REPORTES/
 - `control_renpre.py`: `python3 control_renpre.py <remitos.xlsx> <declaraciones.xls>` imprime el control en texto (`--html x.html` guarda la pantalla). No publica nada.
 - `motor/nocturna.py`: completa la planilla de circulación nocturna (herramienta «Circulación nocturna» del inicio). Corre en el navegador con Pyodide y desde la consola con `control_nocturna.py`.
 - `control_nocturna.py`: `python3 control_nocturna.py <planilla.xlsx> [salida.xlsx]` guarda `<planilla>_procesado.xlsx` validado contra el original. No publica nada.
+- `motor/gomeria.py`, `control_gomeria.py`: la herramienta «Uso de gomería» (ver su sección).
 - `motor/velocidades.py`, `motor/velapp.py`, `control_velocidades.py`, `cargar_velocidades.py`: el Informe de velocidades (ver su sección).
 - `motor/ralenti.py`, `cargar_ralenti.py`: la pestaña «Ralentí semanal» del Informe de combustible (ver su sección).
 
@@ -238,6 +239,40 @@ cantidad) están en `REGLAS` dentro de `motor/renpre.py`; la especificación com
 proyecto «LYSI app» (documento «Control RENPRE — Especificación del cruce remitos vs. declaraciones»).
 Si Ivo pasa los dos archivos por acá, se corre `control_renpre.py` y se le muestra el texto tal como sale;
 no se corrigen datos ni se toca el archivo de remitos.
+
+## Uso de gomería (hoja «Taller y mantenimiento», pedido de Ivo 11/12/2026)
+
+Herramienta que no guarda datos ni pide contraseña (como RENPRE): la persona sube la planilla de neumáticos del taller
+y, opcional, la de servicios que factura la gomería; el resultado se abre como un reporte. La usan Ivo, Romina y José (taller).
+- **Planilla del taller** (`UBICACION_DE_NEUMATICOS_….xlsx`, la lleva el taller): hoja GOMERIA (FECHA, CANTIDAD, MOVIMIENTO,
+  INTERNO, PATENTE, N° ORDEN; «ANULADA» en la columna sin título que sigue = no se cuenta), BASE DE DATOS (interno, patente,
+  marca, interno anterior) e HISTORIA (una fila por cubierta: estado, fuego, medida, marca, interno, fecha de montaje, L/T).
+  TRACKTORES (T-TR) y TANQUES (TK-C): una fila por unidad con los números de fuego por posición (delanteras, eje motriz,
+  balancín, auxilio); **verde = cubierta puesta** (explicado por Ivo; se lee el color de la celda, `_es_verde()`). BAJAS: un
+  bloque de columnas por fecha («NUMERO DE BAJA dd/mm/aa», «BAJAS dd/mm/aa»; «DESCARTES» sin fecha); en algunos bloques, más abajo,
+  «UNIDAD» y una fila por unidad con sus cubiertas. GOMERIA = órdenes físicas de trabajo de gomería del parque; HISTORIA = cubiertas
+  con número de fuego marcado en el taller y fecha de colocación; BASE DE DATOS = unidades de la flota.
+- **Servicios de la gomería** (`Escritorio\LYSI\CONTROL DE TALLER\movimiento  gomeria DEL PARQUE.xlsx`, hoja «SERVICIO GOMERIA
+  ESCURRA»: N° de remito, Nº orden, fecha, trabajo, cantidad, valor unitario, total, dominio, interno). Las líneas sin fecha ni
+  remito son del remito de arriba (toman su fecha). Ese archivo trae también una hoja de órdenes vieja (ene 2025 – may 2026):
+  si hay dos hojas de movimientos se usa la que llega más lejos, y las otras solo sirven para saber la unidad de cada orden.
+  También existe `control ORDENES Y FACTURAS (gomeria) 2026.xlsx` (ene–mar 2026, mismas columnas): se procesa igual.
+- Las hojas se reconocen por los encabezados, no por el nombre. Reglas en el docstring de `motor/gomeria.py`: visita = una
+  unidad en un día; «volvió» = otra visita a ≤ 30 días (`DIAS_VUELTA`); «arreglo repetido» = reparación/parche/durol/entalonado
+  en las dos; los trabajos se agrupan en `TIPOS` (`tipo_trabajo()`); internos sin letra en los servicios se buscan entre Tk y Tr
+  y, si no, por el número de orden en las hojas del taller; fechas sueltas muy posteriores al resto (11/12/2026 tipeado en julio)
+  no se cuentan. Nada se corrige: todo lo que no se pudo leer va a «Notas sobre los datos» en el Resumen.
+- Pestañas: Resumen, Por unidad, Volvieron a gomería, Por tipo de trabajo y, con servicios, Gasto y gomerías y Control de
+  órdenes (cruce por N° de orden: solo desarme y arme se compara en cantidad; las órdenes de los últimos 15 días no cuentan como
+  sin facturar), Cubiertas (con HISTORIA) y Ubicación y bajas (con Tractores/Tanques/Bajas): cruce por número de fuego de lo
+  puesto en verde contra HISTORIA y Bajas (puesta en dos unidades, puesta y dada de baja, HISTORIA dice otra unidad o stock,
+  «Rodando» sin verde). En «Por unidad» cada unidad muestra sus cubiertas por posición, las puestas en verde.
+- Referencia (planilla 08-25 + servicios Escurra, procesado 11/12/2026): 02/06/2025 al 17/11/2026, 869 visitas, 215 unidades,
+  1 706 desarme y arme, 104 unidades volvieron; gasto $ 36 918 000 (09/12/2024 al 06/07/2026); control 02/06/2025 al
+  06/07/2026: 527 órdenes en las dos, 427 coinciden, 100 difieren, 71 sin facturar, 3 facturadas sin orden del taller;
+  cubiertas 729 rodando, 160 stock, 55 recapadas; ubicación 214 unidades, 1 194 en verde, 1 230 bajas (985 con fecha);
+  para revisar 61 en dos unidades, 143 puestas y dadas de baja, 129 HISTORIA dice otra cosa, 112 rodando sin verde.
+- Si Ivo pasa los archivos por acá: `python3 control_gomeria.py <planilla.xlsx> [servicios.xlsx]` imprime el resumen.
 
 ## Cargar un mes cuando Ivo pasa los archivos
 
