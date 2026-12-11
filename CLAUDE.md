@@ -73,11 +73,20 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   `PARAMETROS`, reincidente = Coincide en las N semanas anteriores; «Sin disco» aparte); Laura cambia prioridad/acción,
   saca o agrega choferes con motivo, nota, y «Enviar a Descargos». Natalia ve la lista por semana (con días, velocidades,
   lugares, nota de Control y antecedentes) y registra Estado (Pendiente / En curso / Cerrado), fecha y resultado; todos
-  en Cerrado = semana Cerrada. Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
+  en Cerrado = semana Cerrada. Desde el 11/12/2026 (pedido de Ivo) Descargos también cambia la prioridad (`prioD`; la de
+  Control queda en `prioridad` y se muestra «Control: …» si difiere), escribe sus notas (`notaD`, debajo de la nota de
+  Control) y antecedentes (`antD`, debajo de los automáticos de semanas anteriores). Todo pasa por `vcCambioDesc`
+  (`VC_DESC_CAMPOS`), con `hist`; el reenvío de Control los conserva. Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
   motivo: «Retirar el envío a Descargos» (vuelve a Controlado; Natalia ve «En revisión por Control» hasta que se reenvía,
   y se conservan sus estados) y «Reabrir el control» (vuelve a En control y se pueden cambiar o borrar resultados del
   disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
   Estados: En control → Controlado → Enviado a descargos → Cerrada.
+- **Historial de descargos** (pestaña «Historial» de Natalia; «Historial de descargos» para Control/Administración): al
+  quedar todos en Cerrado, la semana se firma (`cerrada` en `velocidades-descargos.json`, `vcCierre`); si se reabre un
+  chofer, la firma pasa a `cierres` y la semana sale del historial hasta cerrarse de nuevo. Retiradas por Control no
+  cuentan. Resumen por año, calculado en la app (`vcHistorial`): semanas cerradas y días promedio desde el envío, avisos,
+  descargos, choferes (y cuántos en 3+ semanas), top 5 con más descargos y más avisos, mes a mes (mes = fecha de la
+  acción, si no tiene, el lunes de la semana) y la tabla de todos los choferes. No se publica nada: sale del archivo.
 - Las dos maestras rotan en cada publicación (`velSellar` en la app, `V.sellar` en Python); `publicar()` de
   Combustible también las re-sella y re-envuelve los accesos, así que un mail nuevo con permiso entra al publicar.
 - Parámetros de prioridad (`V.PARAMETROS`: alta > 90 km/h o reincidente; preventivo = un solo +80 de hasta 81 km/h;
