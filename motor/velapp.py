@@ -62,6 +62,8 @@ table.vd-tab td:first-child{min-width:150px;max-width:230px}
 table.vd-tab td.vel-c select{max-width:120px}
 table.vd-tab td.vel-c select[data-vd=prioD]{max-width:none;width:150px}
 .vd-sem{margin-top:20px}
+.vd-nsem{border-left:4px solid var(--lima,#8DC63F);background:#F6F8F1;border-radius:0 8px 8px 0;padding:10px 14px;margin:14px 0 4px;max-width:900px}
+.vd-nsem p{margin:4px 0 2px;font-size:15px;line-height:1.45}.vd-nsem small{color:var(--tx2);font-size:12.5px}
 table.vd-tab td.vel-c textarea{font:13.5px var(--cu);border:1px solid #B7BBB1;border-radius:5px;padding:4px 7px;width:190px;max-width:100%;min-height:46px;resize:vertical;background:#fff;color:var(--tx);display:block}
 table.vd-tab .vd-ctl{display:block;color:var(--tx2);font-size:12.5px;line-height:1.35;margin:0 0 4px;white-space:normal;max-width:230px}
 table.vd-tab td.vel-c .vd-ctl{min-width:0}
@@ -452,7 +454,7 @@ document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.targe
    .then(function(dc){var R=dc.semanas[s].res;return vcEscribir("d",function(d){var D=d.semanas[s]||{filas:[]},prev={};(D.filas||[]).forEach(function(f){prev[f.chofer]=f;});
      if(D.enviado){D.hist=D.hist||[];D.hist.push({enviado:D.enviado,retirado:D.retirado||null,filas:D.filas});}
      D.filas=R.filas.map(function(f){var p=prev[f.chofer]||{};return{chofer:f.chofer,moviles:f.moviles,otros:f.otros||"",n80:f.n80,vmax:f.vmax,dmax:f.dmax,reinc:f.reinc,prioridad:f.prioridad,accion:f.accion,notaControl:f.nota||"",dias:f.dias||[],ev:f.ev||[],agregado:f.agregado||null,estado:p.estado||"Pendiente",fecha:p.fecha||"",nota:p.nota||"",prioD:p.prioD||"",notaD:p.notaD||"",antD:p.antD||"",por:p.por,en:p.en,hist:p.hist||[]};});
-     D.enviado=env;delete D.retirado;vcCierre(D);d.semanas[s]=D;},"Resumen enviado a Descargos");})
+     D.enviado=env;delete D.retirado;var nS=vcNotaSem(dc.semanas[s]);if(nS)D.notaSem=nS;else delete D.notaSem;vcCierre(D);d.semanas[s]=D;},"Resumen enviado a Descargos");})
    .then(function(){vcAplicar(s);vcAviso("Enviado a Descargos.");},function(e){b.disabled=false;vcAviso(acnError(e),true);vcIniciar();});return;}
  if(a==="reabrir"){var mi=b.parentNode.querySelector("[data-vc-motivo]"),mot=(mi.value||"").trim();if(!mot){mi.setAttribute("aria-invalid","true");mi.focus();vcAviso("Escribí el motivo para reabrir.",true);return;}
   var C1=vcSem(s),reRes=!!(C1.res&&C1.res.enviado),x2=vcFirma();
@@ -462,6 +464,15 @@ document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.targe
    .then(function(){return reRes?vcEscribir("d",function(d){var D=d.semanas[s];if(!D)return false;D.retirado={por:x2.por,en:x2.en,motivo:mot};}):null;})
    .then(function(){vcAplicar(s);vcAviso("Semana reabierta.");},function(e){vcAviso(acnError(e),true);});}});
 // ── Descargos (Natalia; también Administración desde su pestaña) ──
+// Nota general de la semana que escribe Control («Detalle de la semana»): Descargos no puede leer el archivo de control,
+// así que viaja en su archivo como notaSem {t, por, en}. Se copia al enviar y, para lo ya enviado, al abrir Control/Administración.
+function vcNotaSem(C){var n=C&&C.nota;return n&&String(n.t||"").trim()?{t:n.t,por:n.por,en:n.en}:null;}
+function vcPasarNotas(){if(!VC||!VC.ok||!VC.okD)return;var falta=Object.keys(VC.desc.semanas).filter(function(s){var D=VC.desc.semanas[s],C=vcSem(s),n=vcNotaSem(C);
+  return D.enviado&&C.res&&C.res.enviado&&(n?(!D.notaSem||D.notaSem.t!==n.t):!!D.notaSem);});
+ if(!falta.length)return;
+ vcEscribir("d",function(d){var cambio=false;falta.forEach(function(s){var D=d.semanas[s];if(!D)return;var n=vcNotaSem(vcSem(s));
+   if(n&&(!D.notaSem||D.notaSem.t!==n.t)){D.notaSem=n;cambio=true;}else if(!n&&D.notaSem){delete D.notaSem;cambio=true;}});return cambio?undefined:false;},"Nota de la semana para Descargos")
+  .then(function(){if($("vdes"))vcPintarDescargos($("vdes-c"),vcAdmin());},function(){});}
 function vcAntecedentes(ch,s){var o=[];Object.keys((VC.desc||{}).semanas||{}).sort().forEach(function(w){if(w===s)return;var D=VC.desc.semanas[w];(D.filas||[]).forEach(function(f){if(f.chofer===ch)o.push(velDM(w)+": "+f.accion+" ("+f.estado+")");});});return o;}
 function vcArea(c,s,i,v,ph,mx,lbl){return'<textarea data-vd="'+c+'" data-s="'+s+'" data-i="'+i+'" maxlength="'+mx+'" rows="2" placeholder="'+esc(ph)+'" aria-label="'+esc(lbl)+'">'+esc(v||"")+"</textarea>";}
 function vcPintarDescargos(el,ed){if(!el)return;if(!VC.okD){el.innerHTML='<p class="vel-nota err">'+esc(VC.err||"No se pudo leer la lista de descargos.")+' <button type="button" class="btn mini" data-vc-a="reintentar">Reintentar</button></p>';return;}
@@ -469,6 +480,7 @@ function vcPintarDescargos(el,ed){if(!el)return;if(!VC.okD){el.innerHTML='<p cla
  if(!ss.length){el.innerHTML='<p class="nota">Todavía no hay ninguna semana enviada por Control.</p>';return;}
  ss.forEach(function(s){var D=VC.desc.semanas[s],fs=D.filas||[],cerr=fs.every(function(f){return f.estado==="Cerrado";}),bloq=!!D.retirado||!ed;
   h+='<section class="vd-sem" data-vdsem="'+s+'"><h2>'+esc(velTitulo(s))+'</h2><div class="vel-est"><span class="vel-ok '+(D.retirado?"pend":cerr?"cerr":"env")+'">'+(D.retirado?"En revisión por Control":cerr?"Cerrada":"Enviado a descargos")+'</span><span class="vel-ok cerr">Enviado por '+esc(vcQuien(D.enviado.por))+" el "+esc(vcFecha(D.enviado.en))+"</span></div>";
+  if(D.notaSem&&D.notaSem.t)h+='<div class="vd-nsem"><b>Nota de Control para la semana</b><p>'+esc(D.notaSem.t).replace(/\n/g,"<br>")+"</p>"+(D.notaSem.por?"<small>"+esc(vcQuien(D.notaSem.por))+(D.notaSem.en?" · "+esc(vcFecha(D.notaSem.en)):"")+"</small>":"")+"</div>";
   if(D.retirado)h+='<p class="vel-nota">Control reabrió el resumen («'+esc(D.retirado.motivo)+'»): esperá a que lo vuelva a enviar.</p>';
   if(!fs.length){h+='<p class="vel-nota">No hay choferes para avisar o descargar esta semana.</p></section>';return;}
   h+='<div class="tw"><table class="vd-tab"><thead><tr><th>Chofer</th><th>Acción</th><th>Estado</th><th>Fecha</th><th>Resultado</th><th>Excesos</th><th>Prioridad</th><th>Notas</th><th>Antecedentes</th><th>Móviles</th></tr></thead><tbody>';
@@ -539,7 +551,7 @@ var VC_HIST_ART='<article class="apartado" id="vdh" data-ap="vdh" data-vel="1" h
 function vcIniciar(){if(!VEL||!VEL.con||!VEL.con.t)return;var v=VC={ctrl:{v:1,semanas:{}},desc:{v:1,semanas:{}},ok:false,okD:false,err:"",cola:Promise.resolve()};
  var pc=VEL.rol==="control"?vcLeer("c").then(function(x){v.ctrl=x.d;v.ok=true;},function(e){v.err=acnError(e);}):Promise.resolve();
  pc.then(function(){return vcLeer("d").then(function(x){v.desc=x.d;v.okD=true;},function(e){v.err=v.err||acnError(e);});}).then(function(){if(VC!==v)return;
-  if(VEL.rol==="control")vcPintarTodo();else vcPintarDescargos($("vd0-c"),true);vcPintarHistorial();});}
+  if(VEL.rol==="control"){vcPintarTodo();vcPasarNotas();}else vcPintarDescargos($("vd0-c"),true);vcPintarHistorial();});}
 
 window.__lysi.vel=function(){return{VEL:VEL,VC:VC};};
 """

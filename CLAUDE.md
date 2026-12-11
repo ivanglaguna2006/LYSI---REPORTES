@@ -76,7 +76,10 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   en Cerrado = semana Cerrada. Desde el 11/12/2026 (pedido de Ivo) Descargos también cambia la prioridad (`prioD`; la de
   Control queda en `prioridad` y se muestra «Control: …» si difiere), escribe sus notas (`notaD`, debajo de la nota de
   Control) y antecedentes (`antD`, debajo de los automáticos de semanas anteriores). Todo pasa por `vcCambioDesc`
-  (`VC_DESC_CAMPOS`), con `hist`; el reenvío de Control los conserva. Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
+  (`VC_DESC_CAMPOS`), con `hist`; el reenvío de Control los conserva. La nota general de la semana de Control («Detalle
+  de la semana», `C.nota`) está en el archivo de control, que Descargos no puede leer: viaja a `velocidades-descargos.json`
+  como `notaSem {t, por, en}` al enviar, y para lo ya enviado la copia `vcPasarNotas` cuando Laura o Ivo abren el informe.
+  Natalia la ve arriba de la tabla de cada semana («Nota de Control para la semana»). Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
   motivo: «Retirar el envío a Descargos» (vuelve a Controlado; Natalia ve «En revisión por Control» hasta que se reenvía,
   y se conservan sus estados) y «Reabrir el control» (vuelve a En control y se pueden cambiar o borrar resultados del
   disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
