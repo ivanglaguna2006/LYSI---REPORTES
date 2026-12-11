@@ -15,6 +15,7 @@ import re
 import json
 import base64
 import datetime
+import calendar
 import pandas as pd
 from . import config as C, fuentes as F
 from .render import n, e, NB, tabla, kpi, nulo
@@ -330,7 +331,7 @@ def flecha(d, umbral=0.05):
 
 
 def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None, marcas=None, dec=1, sufijo="%",
-              aria="% del consumo del motor en ralentí, semana a semana"):
+              aria="% del consumo del motor en ralentí, semana a semana", nombre="Esta unidad"):
     """Línea de la unidad (o de la flota) con su valor en cada punto y, si hay, la flota punteada como referencia."""
     W, Hh, ml, mr, mt, mb = 640, alto, 46, 20, 24, 30
     todos = [v for v in vals + (ref or []) if v is not None]
@@ -376,7 +377,7 @@ def svg_serie(etqs, vals, ref=None, alto=190, ref_nombre="Flota", marca=None, ma
                  for i, t in enumerate(etqs) if len(etqs) <= 14 or i % paso == 0 or i == len(etqs) - 1)
     ley = ""
     if ref:
-        ley = ('<div class="ley"><div class="le"><i style="background:#1B5E20"></i>Esta unidad</div>'
+        ley = (f'<div class="ley"><div class="le"><i style="background:#1B5E20"></i>{e(nombre)}</div>'
                f'<div class="le"><i style="width:22px;height:3px;border-radius:0;background:repeating-linear-gradient(90deg,#8a9590 0 6px,transparent 6px 10px)"></i>{e(ref_nombre)}</div></div>')
     return f'<svg class="chart" viewBox="0 0 {W} {Hh}" role="img" aria-label="{e(aria)}">{"".join(g)}{"".join(out)}{xl}</svg>{ley}'
 
@@ -456,7 +457,7 @@ MESES_C = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct",
 
 def anio_datos(A, anio):
     """Mes a mes del año: el dato del Informe de combustible de cada mes publicado; si el mes todavía no está
-    publicado, la suma de las semanas cargadas cuyo lunes cae en ese mes (parcial)."""
+    publicado, las semanas cargadas que caen en ese mes, repartidas por días como en «Mes en curso» (parcial)."""
     meses = {m["id"]: m for m in A["meses"]}
     out = []
     for k in range(1, 13):
@@ -467,12 +468,11 @@ def anio_datos(A, anio):
             out.append({"mes": k, "horas": T["horas"], "motor_h": T["motor_h"], "litros": T["litros"], "motor_l": T["motor_l"],
                         "fuente": "mes", "semanas": 0})
             continue
-        ws = [s for s in A["S"] if s["id"].startswith(mid)]
-        h = sum(s["T"]["horas"] or 0 for s in ws)
-        mh = sum(s["T"]["motor_h"] or 0 for s in ws)
-        if ws and mh:
-            out.append({"mes": k, "horas": h, "motor_h": mh, "litros": sum(s["T"]["litros"] for s in ws),
-                        "motor_l": sum(s["T"]["motor"] for s in ws), "fuente": "semanas", "semanas": len(ws)})
+        pasos = mes_semanas(A, mid)
+        x = pasos[-1] if pasos else None
+        if x and x["motor_h"]:
+            out.append({"mes": k, "horas": x["horas"], "motor_h": x["motor_h"], "litros": x["litros"], "motor_l": x["motor"],
+                        "fuente": "semanas", "semanas": len(pasos)})
         else:
             out.append({"mes": k, "horas": None, "motor_h": None, "litros": None, "motor_l": None, "fuente": None, "semanas": 0})
     for x in out:
@@ -563,7 +563,7 @@ def anual_html(A, solo=None, pre="ral"):
     return (f'<div class="ral-anual"><p class="nota">Toda la flota: horas de ralentí × 100 / horas de funcionamiento del motor (el mismo indicador que My Scania muestra '
             f'como «Ralentí, % del tiempo de funcionamiento del motor»). El ideal de la flota es {n(ideal, 0)}{NB}%. Cada mes sale del Informe de combustible '
             'de ese mes (Resumen de My Scania del mes calendario, sin las unidades de telemetría parcial). Si el mes todavía no está publicado, '
-            'se arma con las semanas cargadas (la semana va al mes de su lunes) y la barra se ve rayada.</p>' + "".join(out) + "</div>")
+            'se arma con las semanas cargadas (una semana que cruza de mes se reparte por días) y la barra se ve rayada.</p>' + "".join(out) + "</div>")
 
 
 def seguimiento_html(A):
@@ -867,6 +867,265 @@ def semanas_html(A):
     return '<p class="nota">El ranking de cada semana anterior, por litros de ralentí.</p>' + "".join(out)
 
 
+# ───────────────────────── mes en curso ─────────────────────────
+MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def mes_txt(mid, cap=True):
+    a, m = int(mid[:4]), int(mid[5:7])
+    t = f"{MESES_L[m - 1]} {a}"
+    return t[0].upper() + t[1:] if cap else t
+
+
+def mes_anterior(mid):
+    a, m = int(mid[:4]), int(mid[5:7])
+    return f"{a - 1}-12" if m == 1 else f"{a}-{m - 1:02d}"
+
+
+def dias_del_mes(mid):
+    return calendar.monthrange(int(mid[:4]), int(mid[5:7]))[1]
+
+
+def reparto(sid):
+    """Días de la semana (lunes a domingo) que caen en cada mes: {"AAAA-MM": días}. La del 30/11 al 06/12/2026 da
+    {"2026-11": 1, "2026-12": 6}. El Resumen de la semana no trae el detalle por día: cada día pesa 1/7 de la semana."""
+    d = lunes_de(sid)
+    out = {}
+    for k in range(7):
+        x = d + datetime.timedelta(days=k)
+        out[f"{x:%Y-%m}"] = out.get(f"{x:%Y-%m}", 0) + 1
+    return out
+
+
+def mes_semanas(A, mid):
+    """El mes, semana a semana: lo acumulado con cada semana cargada (la parte de la semana que cae en el mes, por días)
+    y la proyección al cierre = acumulado × días del mes / días cubiertos. Los porcentajes y el L/h no se proyectan:
+    son cocientes y quedan iguales."""
+    dm = dias_del_mes(mid)
+    acc = {"litros": 0.0, "horas": 0.0, "motor": 0.0, "motor_h": 0.0}
+    dias, pasos = 0, []
+    for s in A["S"]:
+        k = reparto(s["id"]).get(mid, 0)
+        if not k:
+            continue
+        T = s["T"]
+        for c in acc:
+            acc[c] += _h(T.get(c)) * k / 7
+        dias += k
+        f = dm / dias
+        x = dict(acc)
+        x.update({"id": s["id"], "dias_sem": k, "dias": dias, "dias_mes": dm,
+                  "pct": acc["litros"] * 100 / acc["motor"] if acc["motor"] else None,
+                  "pct_t": acc["horas"] * 100 / acc["motor_h"] if acc["motor_h"] else None,
+                  "lh": acc["litros"] / acc["horas"] if acc["horas"] else None,
+                  "p_litros": acc["litros"] * f, "p_horas": acc["horas"] * f, "p_motor": acc["motor"] * f,
+                  "hasta": min(lunes_de(s["id"]) + datetime.timedelta(days=6),
+                               datetime.date(int(mid[:4]), int(mid[5:7]), dm))})
+        pasos.append(x)
+    if pasos:
+        # días del mes, desde el 1 hasta el último cubierto, que no tienen semana cargada
+        ini = datetime.date(int(mid[:4]), int(mid[5:7]), 1)
+        pasos[-1]["faltan"] = (pasos[-1]["hasta"] - ini).days + 1 - dias
+    return pasos
+
+
+def mes_referencia(A, mid):
+    """El mes anterior para comparar: el Informe de combustible publicado; si no está, lo armado con sus semanas."""
+    pm = mes_anterior(mid)
+    m = next((x for x in A["meses"] if x["id"] == pm), None)
+    if m:
+        T = m["T"]
+        return {"id": pm, "nombre": mes_txt(pm), "fuente": "Informe de combustible del mes", "litros": T["litros"], "horas": T["horas"],
+                "pct": T.get("pct_consumo"), "pct_t": T.get("pct_tiempo"), "lh": T.get("lh")}
+    p = mes_semanas(A, pm)
+    if not p:
+        return None
+    x = p[-1]
+    completo = x["dias"] == x["dias_mes"]
+    return {"id": pm, "nombre": mes_txt(pm), "fuente": "semanas cargadas" if completo else f"proyección con {x['dias']} de {x['dias_mes']} días",
+            "litros": x["p_litros"], "horas": x["p_horas"], "pct": x["pct"], "pct_t": x["pct_t"], "lh": x["lh"]}
+
+
+def mes_en_curso_id(A):
+    """El mes del último domingo cargado."""
+    if not A["S"]:
+        return None
+    return f'{lunes_de(A["S"][-1]["id"]) + datetime.timedelta(days=6):%Y-%m}'
+
+
+def mes_unidades(A, mid, dias):
+    """Por unidad, la parte del mes de cada semana (por días), con la proyección al cierre."""
+    dm = dias_del_mes(mid)
+    out = []
+    for u, su in A["serie"].items():
+        rl = rh = mo = 0.0
+        ns = 0
+        for sid, r in su.items():
+            k = reparto(sid).get(mid, 0)
+            if not k:
+                continue
+            rl += r.ral_l * k / 7
+            rh += _h(r.ral_h) * k / 7
+            mo += r.motor * k / 7
+            ns += 1
+        if not ns:
+            continue
+        mod = next((r.modelo for r in su.values() if r.modelo), "")
+        out.append({"unidad": u, "modelo": mod, "litros": rl, "horas": rh, "motor": mo, "semanas": ns,
+                    "pct": rl * 100 / mo if mo else None, "lh": rl / rh if rh else None, "p_litros": rl * dm / dias})
+    out.sort(key=lambda x: -x["litros"])
+    return out
+
+
+def _var(act, ant, nombre, dec=0, rel=False, pp_=False):
+    """Diferencia contra el mes anterior, debajo de un indicador. Que suba es peor."""
+    if act is None or ant is None or nulo(act) or nulo(ant):
+        return ""
+    d = act - ant
+    if rel:
+        if not ant:
+            return ""
+        txt = n((act / ant - 1) * 100, 1, True) + NB + "%"
+        d = act / ant - 1
+        chico = abs(d) < 0.0005
+    else:
+        txt = n(d, dec, True) + (NB + "pp" if pp_ else "")
+        chico = abs(d) < 10 ** -max(dec, 1) / 2
+    if chico:
+        return f'<div class="kd">= igual que {e(nombre)}</div>'
+    return f'<div class="kd {"kd-p" if d > 0 else "kd-m"}">{"▲" if d > 0 else "▼"} {txt} vs {e(nombre)}</div>'
+
+
+def _pct(v, dec=1):
+    return (n(v, dec) + NB + "%") if v is not None and not nulo(v) else "—"
+
+
+def tabla_pasos(pasos, ref):
+    filas = []
+    for i, x in enumerate(pasos):
+        vs = "—"
+        if ref and ref["litros"]:
+            d = (x["p_litros"] / ref["litros"] - 1) * 100
+            vs = f'<span class="kd {"kd-p" if d > 0 else "kd-m"}">{"▲" if d > 0 else "▼"} {n(d, 1, True)}{NB}%</span>' if abs(d) >= 0.05 else '<span class="kd">= igual</span>'
+        filas.append([f"<b>{etq(x['id'], True)}</b>", f"{x['dias_sem']} de 7", f"{x['dias']} de {x['dias_mes']}", n(x["litros"]), n(x["horas"]),
+                      _pct(x["pct"]), _pct(x["pct_t"]), n(x["lh"], 2), f"<b>{n(x['p_litros'])}</b>", n(x["p_horas"]), vs])
+    return tabla([("Semana cargada", "l"), ("Días en el mes", "r"), ("Días cubiertos", "r"), ("Litros acumulados", "r"), ("Horas acumuladas", "r"),
+                  ("% del consumo", "r"), ("% del tiempo de motor", "r"), ("L/h", "r"), ("Litros proyectados", "r"), ("Horas proyectadas", "r"),
+                  ("Proyección vs mes anterior", "r")], list(reversed(filas)))
+
+
+NOTA_MES = ('Cada semana cargada suma al mes la parte que cae en él, por días: una semana que cruza de mes se reparte, por ejemplo la '
+            'del 30/11 al 06/12 pone 1/7 en noviembre y 6/7 en diciembre. El Resumen de My Scania de la semana no trae el detalle por día, '
+            'así que cada día de esa semana pesa igual. <b>Proyección al cierre = acumulado × días del mes / días cubiertos</b>: supone que '
+            'los días que faltan se parecen a los ya cargados. Los porcentajes y el L/h no se proyectan (son cocientes): el del mes es el '
+            'acumulado. Se recalcula con cada semana que se carga. El mes anterior sale de su Informe de combustible si ya está publicado '
+            '(ese no cuenta las unidades de telemetría parcial; las semanas sí), y si no, de sus semanas.')
+
+
+def mes_html(A):
+    mid = mes_en_curso_id(A)
+    if not mid:
+        return ""
+    pasos = mes_semanas(A, mid)
+    if not pasos:
+        return ""
+    x, ref = pasos[-1], mes_referencia(A, mid)
+    rn = ref["nombre"].split()[0].lower() if ref else ""
+    completo = x["dias"] == x["dias_mes"]
+    lead = (f'<p class="lead"><strong>{mes_txt(mid)}</strong>: {x["dias"]} de {x["dias_mes"]} días cubiertos, con '
+            f'{len(pasos)} semana{"" if len(pasos) == 1 else "s"} cargada{"" if len(pasos) == 1 else "s"} (hasta el {x["hasta"]:%d/%m/%Y}). '
+            + (f'Van <strong>{n(x["litros"])} L de ralentí</strong>, el {_pct(x["pct"])} del consumo del motor; a este ritmo el mes cierra en '
+               f'<strong>{n(x["p_litros"])} L</strong>' if not completo else
+               f'El mes quedó completo con las semanas: <strong>{n(x["litros"])} L de ralentí</strong>, el {_pct(x["pct"])} del consumo del motor')
+            + (f' ({mes_txt(ref["id"], False)}: {n(ref["litros"])} L, {_pct(ref["pct"])}).' if ref else ".") + "</p>")
+    aviso = ""
+    if x.get("faltan"):
+        aviso = (f'<p class="aviso">Faltan {x["faltan"]} día{"" if x["faltan"] == 1 else "s"} del mes sin semana cargada entre el 1 y el '
+                 f'{x["hasta"]:%d/%m}: la proyección se arma con los días que sí están.</p>')
+    nota_p = f"{n(x['litros'])} L en {x['dias']} de {x['dias_mes']} días"
+    kp = ('<div class="kpis">'
+          + kpi(n(x["p_litros"]), "litros de ralentí proyectados al cierre" if not completo else "litros de ralentí en el mes", nota_p,
+                _var(x["p_litros"], ref and ref["litros"], rn, rel=True))
+          + kpi(_pct(x["pct"]), "del consumo del motor", "acumulado del mes", _var(x["pct"], ref and ref["pct"], rn, 1, pp_=True))
+          + (kpi(_pct(x["pct_t"]), "del tiempo de motor", f"acumulado · ideal de la flota {n(C.RALENTI_IDEAL_PCT_TIEMPO, 0)}{NB}%",
+                 _var(x["pct_t"], ref and ref["pct_t"], rn, 1, pp_=True)
+                 + (lambda d: f'<div class="kd {"kd-p" if d > 0 else "kd-m"}">{n(abs(d), 1)}{NB}pp {"por encima" if d > 0 else "por debajo"} del ideal</div>'
+                    if abs(d) >= 0.05 else '<div class="kd">en el ideal</div>')(x["pct_t"] - C.RALENTI_IDEAL_PCT_TIEMPO))
+             if x["pct_t"] is not None else "")
+          + kpi(n(x["p_horas"]), "horas de ralentí proyectadas" if not completo else "horas de ralentí en el mes",
+                f"{n(x['horas'])} h acumuladas", _var(x["p_horas"], ref and ref["horas"], rn, rel=True))
+          + kpi(n(x["lh"], 2), "litros por hora", "acumulado del mes", _var(x["lh"], ref and ref["lh"], rn, 2))
+          + "</div>")
+    if ref:
+        kp += f'<p class="nota">Comparado contra {e(mes_txt(ref["id"], False))} ({e(ref["fuente"])}). ▲ es más ralentí que el mes anterior.</p>'
+    graf = ""
+    if len(pasos) > 1:
+        et = [etq(p["id"]) for p in pasos]
+        graf = ('<h3>Cómo fue cambiando la proyección del cierre</h3>'
+                + svg_serie(et, [p["p_litros"] for p in pasos], [ref["litros"]] * len(pasos) if ref else None, ref_nombre=ref["nombre"] if ref else "",
+                            nombre="Proyección del mes", dec=0, sufijo="L", aria="Litros de ralentí proyectados al cierre del mes, con cada semana cargada")
+                + '<h3>% del consumo del motor, acumulado del mes</h3>'
+                + svg_serie(et, [p["pct"] for p in pasos], [ref["pct"]] * len(pasos) if ref and ref["pct"] is not None else None,
+                            ref_nombre=ref["nombre"] if ref else "", nombre="Acumulado del mes",
+                            aria="% del consumo del motor en ralentí, acumulado del mes con cada semana cargada"))
+    # por unidad
+    U = mes_unidades(A, mid, x["dias"])
+    mref = next((m for m in A["meses"] if ref and m["id"] == ref["id"]), None)
+    pr = pares()
+    fu = []
+    for i, u in enumerate(U):
+        ant = None
+        if mref is not None and u["unidad"] in mref["U"].index:
+            v = mref["U"].loc[u["unidad"]].ralenti_pct_consumo
+            ant = None if nulo(v) else float(v)
+        fu.append([f"<b>{e(u['unidad'])}</b>" + tags_u(A, u["unidad"]), e(u["modelo"]), n(u["motor"]), n(u["horas"], 0), n(u["litros"]),
+                   _pct(u["pct"]), n(u["lh"], 2), n(u["p_litros"]), _pct(ant),
+                   flecha(u["pct"] - ant) if (ant is not None and u["pct"] is not None) else "—",
+                   '<span class="obs">Par gemelo: se lee junto con ' + e(pr[u["unidad"]]) + ".</span>" if u["unidad"] in pr else ""])
+    tu = ""
+    if fu:
+        tu = (f'<details class="hist"><summary><b>Por unidad en {mes_txt(mid, False)}</b> <span class="sm">{len(U)} unidades · de más a menos litros '
+              'de ralentí acumulados</span></summary><p class="nota">Lo mismo por unidad: la parte del mes de cada semana, por días. La proyección de la unidad '
+              f'usa los días cubiertos del mes ({x["dias"]}). La columna del mes anterior es su % del consumo en ' + (e(ref["nombre"]) if ref else "el mes anterior")
+              + (" (Informe de combustible)" if mref is not None else ": sin informe publicado") + '.</p>'
+              + tabla([("Unidad", "l"), ("Modelo", "l"), ("Motor L", "r"), ("Horas ralentí", "r"), ("Litros ralentí", "r"), ("% del consumo", "r"),
+                       ("L/h", "r"), ("Litros proyectados", "r"), ("% mes anterior", "r"), ("vs mes anterior", "r"), ("Nota", "l")], fu)
+              + "</details>")
+    # meses anteriores armados con semanas
+    otros = sorted({m for s in A["S"] for m in reparto(s["id"])} - {mid}, reverse=True)
+    det = []
+    for om in otros:
+        po = mes_semanas(A, om)
+        if not po:
+            continue
+        y = po[-1]
+        mo = next((m for m in A["meses"] if m["id"] == om), None)
+        cierre = ""
+        if mo:
+            T = mo["T"]
+            d = (y["p_litros"] / T["litros"] - 1) * 100 if T["litros"] else None
+            cierre = (f'<p class="nota">Cierre del Informe de combustible: {n(T["litros"])} L, {_pct(T.get("pct_consumo"))} del consumo, '
+                      f'{_pct(T.get("pct_tiempo"))} del tiempo de motor. La última proyección con semanas fue {n(y["p_litros"])} L'
+                      + (f' ({n(d, 1, True)}{NB}%)' if d is not None else "") + '.</p>')
+        det.append(f'<details class="hist"><summary><b>{mes_txt(om)}</b> <span class="sm">{y["dias"]} de {y["dias_mes"]} días con semanas · '
+                   f'{n(y["p_litros"])} L proyectados · {_pct(y["pct"])} del consumo</span></summary>{cierre}'
+                   + tabla_pasos(po, mes_referencia(A, om)) + "</details>")
+    return (lead + aviso + kp + graf + '<h3>Semana a semana</h3><p class="nota">' + NOTA_MES + "</p>" + tabla_pasos(pasos, ref) + tu
+            + (('<h3>Meses anteriores, armados con las semanas</h3><p class="nota">La misma cuenta para los meses que ya pasaron: sirve para ver '
+                'qué tan cerca quedó la proyección del dato del mes.</p>' + "".join(det)) if det else ""))
+
+
+def control_mes(A):
+    mid = mes_en_curso_id(A)
+    pasos = mes_semanas(A, mid) if mid else []
+    if not pasos:
+        return None
+    x, ref = pasos[-1], mes_referencia(A, mid)
+    return {"mes": mes_txt(mid), "dias": x["dias"], "dias_mes": x["dias_mes"], "semanas": len(pasos), "litros": x["litros"], "pct": x["pct"],
+            "pct_t": x["pct_t"], "lh": x["lh"], "p_litros": x["p_litros"], "p_horas": x["p_horas"], "faltan": x.get("faltan") or 0,
+            "ref": None if not ref else {"nombre": ref["nombre"], "fuente": ref["fuente"], "litros": ref["litros"], "pct": ref["pct"]}}
+
+
 def html(A):
     """Devuelve (botón de pestaña, artículo) o (None, None) si no hay nada para mostrar."""
     S = A["S"]
@@ -883,6 +1142,9 @@ def html(A):
                     + ranking(s, prev, A["seg"], mapa_alertas(A))))
         sec.insert(0, ("taller", "Para revisar en taller", alertas_html(A)))
         sec.insert(2, ("intervenciones", "Intervenciones", intervenciones_html(A)))
+        mh = mes_html(A)
+        if mh:
+            sec.insert(2, ("mes", "Mes en curso: " + mes_txt(mes_en_curso_id(A)), mh))
     an = anual_html(A)
     if an:
         sec.append(("anio", "Ralentí del año vs ideal", an))
@@ -922,4 +1184,4 @@ def control(A):
     iv = [{"unidad": y["nombre"], "fecha": y["fecha"], "motivo": y.get("motivo") or "", "lh_a": y["lh_a"], "lh_d": y["lh_d"], "d_lh": y["d_lh"],
            "d_rel": y["d_rel"], "antes": len(y["antes"]), "despues": len(y["despues"]), "flota_a": y["flota_a"], "flota_d": y["flota_d"],
            "estado": y["estado"]} for y in A.get("iv") or []]
-    return {"semanas": out, "seguimiento": seg, "alertas": al, "intervenciones": iv}
+    return {"semanas": out, "seguimiento": seg, "alertas": al, "intervenciones": iv, "mes": control_mes(A)}
