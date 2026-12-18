@@ -197,6 +197,13 @@ def main():
         print("  Las 5 de más litros en ralentí:")
         for t in s["top"]:
             print(f"    {t['unidad']:8s} {num(t['litros'], 1)} L · {pct(t['pct'])} del consumo · {num(t['lh'], 2)} L/h")
+    m = c.get("mes")
+    if m:
+        ref = m["ref"]
+        print(f"  Mes en curso, {m['mes']}: {m['dias']} de {m['dias_mes']} días cubiertos ({m['semanas']} semanas) · {num(m['litros'])} L acumulados · "
+              f"{pct(m['pct'])} del consumo · {pct(m['pct_t'])} del tiempo de motor · {num(m['lh'], 2)} L/h · proyección al cierre {num(m['p_litros'])} L"
+              + (f" (mes anterior, {ref['nombre']}: {num(ref['litros'])} L, {pct(ref['pct'])}; {ref['fuente']})" if ref else "")
+              + (f" · faltan {m['faltan']} días sin semana cargada" if m["faltan"] else ""))
     for x in c["seguimiento"]:
         if x["hasta"]:
             continue
