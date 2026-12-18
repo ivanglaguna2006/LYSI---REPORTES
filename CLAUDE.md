@@ -80,7 +80,14 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   (`VC_DESC_CAMPOS`), con `hist`; el reenvío de Control los conserva. La nota general de la semana de Control («Detalle
   de la semana», `C.nota`) está en el archivo de control, que Descargos no puede leer: viaja a `velocidades-descargos.json`
   como `notaSem {t, por, en}` al enviar, y para lo ya enviado la copia `vcPasarNotas` cuando Laura o Ivo abren el informe.
-  Natalia la ve arriba de la tabla de cada semana («Nota de Control para la semana»). Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
+  Natalia la ve arriba de la tabla de cada semana («Nota de Control para la semana»). Con la nota viaja `pend`
+  (`vcPendientes`): los +80 de la semana que no entraron a la lista, con el resultado del disco, para que Descargos sepa
+  por qué una semana llega vacía. Una semana enviada sin choferes dice «Sin choferes para gestionar» / «Enviado sin
+  choferes» (no «Cerrada») y no entra al historial (`vcTerminada` pide al menos un chofer).
+- **Reabrir el control rearma la lista** (arreglo del 18/12/2026): antes la lista guardada (`C.res`) quedaba vieja aunque
+  cambiara el disco. Ahora «Reabrir el control» la pasa a `C.resAnts` y, al volver a controlar, `vcPropuesta` arma la
+  lista nueva conservando lo que Control ya había decidido (prioridad, acción, nota, agregados y sacados). Si una lista sin
+  enviar no tiene a un chofer con +80 Coincide, Control ve el aviso y el botón «Rearmar la lista». Control (Laura) y Administración (mail con los dos permisos, Ivo) pueden deshacer con
   motivo: «Retirar el envío a Descargos» (vuelve a Controlado; Natalia ve «En revisión por Control» hasta que se reenvía,
   y se conservan sus estados) y «Reabrir el control» (vuelve a En control y se pueden cambiar o borrar resultados del
   disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
