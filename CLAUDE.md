@@ -93,9 +93,11 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
   Estados: En control → Controlado → Enviado a descargos → Cerrada.
 - **Chofer según el disco** (pedido de Ivo, 21/12/2026): Filarus a veces pone un +80 a nombre de otro chofer o «Sin
-  chofer». En cada +80, Control escribe quién manejaba según el disco (columna «Chofer según el disco», con sugerencias de
-  los nombres conocidos; si coincide sin importar mayúsculas se usa el nombre ya escrito; vacío = el de Filarus). Se guarda
-  en `velocidades-control.json` como `ev[clave].ch = {n, de, por, en}` (lo anterior en `chist`); solo En control.
+  chofer». Control toca el **título con el nombre del chofer** de cada grupo de +80 (texto editable, sin lista
+  desplegable; Enter guarda, Esc cancela; decisión de Ivo 21/12/2026) y escribe quién manejaba según el disco: vale para
+  todos los +80 del grupo. Si coincide sin importar mayúsculas con un nombre conocido se usa el ya escrito; vacío o igual al
+  de Filarus = sin corrección. El título corregido queda en naranja con «Filarus: …» al lado (`vcCambioTit`). Se guarda
+  en `velocidades-control.json` como `ev[clave].ch = {n, de, por, en}` por evento (lo anterior en `chist`); solo En control.
   En la app vale al momento (`vcEventos80` usa el corregido): lista para Descargos, reincidencias, candidatos a agregar y
   +80 sin confirmar; Descargos ve «en Filarus: …» en el exceso. Rankings, grupos e historial se arman en Python: `vista(base,
   p, corr)` aplica `{clave: chofer}` sobre una copia (la base no cambia; el evento guarda `ch0` = el de Filarus).
