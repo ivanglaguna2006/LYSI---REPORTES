@@ -92,6 +92,17 @@ en `app.py`), `control_velocidades.py` (consola, sin publicar) y `cargar_velocid
   y se conservan sus estados) y «Reabrir el control» (vuelve a En control y se pueden cambiar o borrar resultados del
   disco). Cada reapertura queda en `reab` con quién, cuándo y el motivo.
   Estados: En control → Controlado → Enviado a descargos → Cerrada.
+- **Chofer según el disco** (pedido de Ivo, 21/12/2026): Filarus a veces pone un +80 a nombre de otro chofer o «Sin
+  chofer». En cada +80, Control escribe quién manejaba según el disco (columna «Chofer según el disco», con sugerencias de
+  los nombres conocidos; si coincide sin importar mayúsculas se usa el nombre ya escrito; vacío = el de Filarus). Se guarda
+  en `velocidades-control.json` como `ev[clave].ch = {n, de, por, en}` (lo anterior en `chist`); solo En control.
+  En la app vale al momento (`vcEventos80` usa el corregido): lista para Descargos, reincidencias, candidatos a agregar y
+  +80 sin confirmar; Descargos ve «en Filarus: …» en el exceso. Rankings, grupos e historial se arman en Python: `vista(base,
+  p, corr)` aplica `{clave: chofer}` sobre una copia (la base no cambia; el evento guarda `ch0` = el de Filarus).
+  `leer_correcciones` lee el archivo de control del repositorio privado con la conexión de la caja (token + `kc`), en
+  `sellar`, `sellar_con_llave` (carga de los lunes) y en «Publicar la semana» de Administración (`velCorrecciones` →
+  `VEL_ARGS`). Si no se puede leer, se publica igual con los nombres de Filarus y sale un AVISO. Mientras tanto Control ve
+  el chip «N choferes corregidos: … el ranking y el historial los toman en la próxima carga».
 - **Historial de descargos** (pestaña «Historial» de Natalia; «Historial de descargos» para Control/Administración): al
   quedar todos en Cerrado, la semana se firma (`cerrada` en `velocidades-descargos.json`, `vcCierre`); si se reabre un
   chofer, la firma pasa a `cierres` y la semana sale del historial hasta cerrarse de nuevo. Retiradas por Control no

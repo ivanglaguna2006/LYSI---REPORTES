@@ -503,16 +503,85 @@ def historial(base):
     return {"meses": out_m, "anios": out_a}
 
 
-def vista(base, p=None):
+# ── Chofer corregido por Control (pedido de Ivo, 21/12/2026) ─────────────────────────────────────────────
+# Filarus a veces pone el exceso a nombre de otro chofer (o «Sin chofer»); Laura lo corrige con el disco del
+# tacógrafo, evento por evento, en el archivo de control (velocidades-control.json, ev[clave].ch = {n, de, por, en}).
+# La base no se toca: al armar la vista cada evento corregido pasa al chofer nuevo y guarda el de Filarus en «ch0».
+
+ARCHIVO_CONTROL = "velocidades-control.json"
+
+
+def correcciones_de_control(ctrl):
+    """{clave de evento: chofer correcto} a partir del archivo de control ya descifrado."""
+    out = {}
+    for sem in ((ctrl or {}).get("semanas") or {}).values():
+        for k, r in ((sem or {}).get("ev") or {}).items():
+            n = str(((r or {}).get("ch") or {}).get("n") or "").strip()
+            if n:
+                out[k] = n
+    return out
+
+
+def leer_correcciones(conexion, P, traer=None):
+    """Lee el archivo de control del repositorio privado y devuelve (correcciones, aviso). Si no se puede leer,
+    devuelve ({}, motivo): quien llama decide si sigue. ``traer(url, token)`` -> bytes, para pruebas."""
+    import base64 as _b64, json as _json
+    con = conexion or {}
+    if not (con.get("o") and con.get("r") and con.get("t") and con.get("kc")):
+        return {}, "no hay conexión al repositorio privado"
+    url = "https://api.github.com/repos/%s/%s/contents/%s" % (con["o"], con["r"], ARCHIVO_CONTROL)
+
+    def _traer(u, t):
+        import urllib.request, urllib.error
+        req = urllib.request.Request(u, headers={"Authorization": "Bearer " + t, "Accept": "application/vnd.github.raw",
+                                                 "User-Agent": "lysi-reportes", "X-GitHub-Api-Version": "2022-11-28"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise
+    try:
+        crudo = (traer or _traer)(url, con["t"])
+        if crudo is None:
+            return {}, None
+        ctrl = _json.loads(P.descifrar(_json.loads(crudo.decode("utf-8")), _b64.b64decode(con["kc"])))
+    except Exception as e:  # red, token vencido, archivo dañado: no se frena la carga, se avisa
+        return {}, "no se pudo leer el control (%s)" % (str(e) or type(e).__name__)
+    return correcciones_de_control(ctrl), None
+
+
+def con_correcciones(base, corr):
+    """Copia de la base con el chofer corregido en cada evento de ``corr``; la base original no cambia."""
+    if not corr:
+        return base
+    out = dict(base)
+    out["semanas"] = {}
+    for s, sem in base["semanas"].items():
+        evs = []
+        for e in sem["eventos"]:
+            n = corr.get(e["k"])
+            if n and n != (e.get("ch") or "Sin chofer"):
+                e = dict(e, ch=n, ch0=e.get("ch") or "Sin chofer")
+            evs.append(e)
+        out["semanas"][s] = dict(sem, eventos=evs)
+    return out
+
+
+def vista(base, p=None, corr=None):
     """Lo que viaja a la app: la vista de cada semana (sin reincidencia: eso se calcula en la app con los
-    resultados del control), el historial mensual y anual, y los parámetros vigentes."""
+    resultados del control), el historial mensual y anual, y los parámetros vigentes. ``corr``: choferes
+    corregidos por Control ({clave: chofer}); cambian grupos, rankings e historial, no la base."""
     p = {**PARAMETROS, **(p or {})}
+    base = con_correcciones(base, corr)
     sem = {}
     for s in sorted(base["semanas"]):
         v = armar_semana(base, s, {}, p)
         v.pop("parametros", None)
         sem[s] = v
-    return {"v": 1, "parametros": p, "semanas": sem, "historial": historial(base)}
+    return {"v": 1, "parametros": p, "semanas": sem, "historial": historial(base),
+            "correcciones": len([1 for s in base["semanas"].values() for e in s["eventos"] if "ch0" in e])}
 
 
 def _maestra(adm, caja, rotar, P):
@@ -551,8 +620,12 @@ def sellar(nuevo, adm, base, P, generado, rotar=False):
     nuevo["cajas"][CAJA_BASE] = P.cifrar(_json.dumps(base, ensure_ascii=False, separators=(",", ":")), _b64.b64decode(vel["kb"]), True)
     # vista para Control / Administración
     k1 = _maestra(adm, CAJA, rotar, P)
-    carga = vista(base, vel.get("parametros"))
-    carga["conexion"] = {"o": con["o"], "r": con["r"], "t": con["t"], "kc": vel["kc"], "kd": vel["kd"]}
+    conexion = {"o": con["o"], "r": con["r"], "t": con["t"], "kc": vel["kc"], "kd": vel["kd"]}
+    corr, aviso = leer_correcciones(conexion, P)
+    if aviso:
+        print("AVISO: choferes corregidos por Control: %s. Los rankings salen con los nombres de Filarus." % aviso)
+    carga = vista(base, vel.get("parametros"), corr)
+    carga["conexion"] = conexion
     # modelos de descargo (Word): viajan dentro de las dos cajas, solo los baja quien tiene acceso
     carga["modelos"] = vel.get("modelos") or {}
     carga["generado"] = generado
@@ -623,7 +696,10 @@ def sellar_con_llave(nuevo, datos, llave, base, P, generado):
         raise ValueError("la llave de carga no abre lo publicado: probablemente cambió la contraseña del Informe de "
                          "velocidades. Bajá la llave nueva desde Administración (sección Informe de velocidades)")
     nuevo["cajas"][CAJA_BASE] = P.cifrar(_json.dumps(base, ensure_ascii=False, separators=(",", ":")), llave["kb"], True)
-    carga = vista(base, actual.get("parametros"))
+    corr, aviso = leer_correcciones(actual.get("conexion"), P)
+    if aviso:
+        print("AVISO: choferes corregidos por Control: %s. Los rankings salen con los nombres de Filarus." % aviso)
+    carga = vista(base, actual.get("parametros"), corr)
     carga["conexion"] = actual.get("conexion")
     carga["modelos"] = actual.get("modelos") or {}
     carga["generado"] = generado
